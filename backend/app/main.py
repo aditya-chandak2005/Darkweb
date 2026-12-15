@@ -2,6 +2,7 @@ from fastapi import FastAPI, HTTPException
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
+from backend.app.api.collectors import router as collectors_router
 from backend.app.api.routes import router as cti_router
 from backend.app.database.connection import engine
 from backend.app.models import Alert, Entity, Intelligence, Source, Threat  # noqa: F401
@@ -13,6 +14,7 @@ app = FastAPI(
 )
 
 app.include_router(cti_router)
+app.include_router(collectors_router)
 
 
 @app.get("/")
