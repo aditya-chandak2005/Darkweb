@@ -37,8 +37,10 @@ class IntelligenceCreate(BaseModel):
     def normalise_timestamp(cls, value: datetime | None) -> datetime | None:
         if value is None:
             return None
+        # SQLite strips timezone metadata from DateTime values. The application
+        # stores these timestamps in UTC, so restore UTC when reading them back.
         if value.tzinfo is None or value.utcoffset() is None:
-            raise ValueError("timestamps must include a timezone.")
+            value = value.replace(tzinfo=timezone.utc)
         return value.astimezone(timezone.utc)
 
 
