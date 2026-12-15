@@ -4,6 +4,7 @@ from fastapi import FastAPI, HTTPException
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
+from backend.app.api.analysis import router as analysis_router
 from backend.app.api.automation import router as automation_router
 from backend.app.api.cert_in import router as cert_in_router
 from backend.app.api.collectors import router as collectors_router
@@ -31,6 +32,7 @@ app = FastAPI(
 )
 
 app.include_router(cti_router)
+app.include_router(analysis_router)
 app.include_router(collectors_router)
 app.include_router(nvd_router)
 app.include_router(cert_in_router)
