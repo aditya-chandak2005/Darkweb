@@ -76,7 +76,7 @@ def test_unknown_collector_is_rejected():
 def test_schedule_intervals_are_configurable_and_bounded(monkeypatch):
     monkeypatch.setenv("DARKWEB_CISA_INTERVAL_MINUTES", "45")
     monkeypatch.setenv("DARKWEB_CERTIN_INTERVAL_MINUTES", "90")
-    assert automation.get_schedule_config() == {"cisa-kev": 45, "cert-in": 90}
+    assert automation.get_schedule_config() == {"cisa-kev": 45, "cert-in": 90, "nvd": 720}
 
     monkeypatch.setenv("DARKWEB_CISA_INTERVAL_MINUTES", "2")
     with pytest.raises(ValueError, match="between 5 and 10080"):
