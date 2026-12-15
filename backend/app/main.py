@@ -2,13 +2,17 @@ from fastapi import FastAPI, HTTPException
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
+from backend.app.api.routes import router as cti_router
 from backend.app.database.connection import engine
+from backend.app.models import Alert, Entity, Intelligence, Source, Threat  # noqa: F401
 
 app = FastAPI(
     title="DARKWEB",
     description="Automated Cyber Threat Intelligence Platform",
     version="1.0.0",
 )
+
+app.include_router(cti_router)
 
 
 @app.get("/")
