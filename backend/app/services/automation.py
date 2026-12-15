@@ -21,10 +21,11 @@ from backend.app.database.connection import SessionLocal
 from backend.app.models import CollectionRun, Source
 from backend.app.services.cisa_kev import collect_cisa_kev
 from backend.app.services.cert_in import collect_cert_in_advisories
+from backend.app.services.nvd_sync import sync_nvd_modified_cves
 
 _scheduler: BackgroundScheduler | None = None
 _scheduler_lock = threading.Lock()
-_source_locks = {key: threading.Lock() for key in ("cisa-kev", "cert-in")}
+_source_locks = {key: threading.Lock() for key in ("cisa-kev", "cert-in", "nvd")}
 
 
 def _interval(name: str, default: int) -> int:
@@ -42,6 +43,7 @@ def get_schedule_config() -> dict[str, int]:
     return {
         "cisa-kev": _interval("DARKWEB_CISA_INTERVAL_MINUTES", 360),
         "cert-in": _interval("DARKWEB_CERTIN_INTERVAL_MINUTES", 360),
+        "nvd": _interval("DARKWEB_NVD_INTERVAL_MINUTES", 720),
     }
 
 
@@ -75,6 +77,13 @@ def execute_collector(source_key: str, trigger: str = "SCHEDULED") -> dict:
             run.records_skipped = result.records_skipped
         elif source_key == "cert-in":
             result = collect_cert_in_advisories(db)
+            run.source_id = result.source_id
+            run.records_received = result.records_received
+            run.records_inserted = result.records_inserted
+            run.records_duplicated = result.records_duplicated
+            run.records_skipped = result.records_skipped
+        elif source_key == "nvd":
+            result = sync_nvd_modified_cves(db)
             run.source_id = result.source_id
             run.records_received = result.records_received
             run.records_inserted = result.records_inserted

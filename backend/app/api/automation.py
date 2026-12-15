@@ -16,7 +16,7 @@ def get_automation_status():
 
 @router.get("/runs", response_model=list[CollectionRunRead])
 def get_collection_runs(
-    source_key: str | None = Query(default=None, pattern=r"^(cisa-kev|cert-in)$"),
+    source_key: str | None = Query(default=None, pattern=r"^(cisa-kev|cert-in|nvd)$"),
     limit: int = Query(default=50, ge=1, le=200),
     db: Session = Depends(get_db),
 ):
@@ -25,7 +25,7 @@ def get_collection_runs(
 
 @router.post("/run/{source_key}", response_model=CollectionRunRead)
 def run_collector_now(source_key: str, db: Session = Depends(get_db)):
-    if source_key not in {"cisa-kev", "cert-in"}:
+    if source_key not in {"cisa-kev", "cert-in", "nvd"}:
         raise HTTPException(status_code=404, detail="Collector is not available for automated execution.")
     result = execute_collector(source_key, trigger="MANUAL")
     if result.get("status") == "SKIPPED":
