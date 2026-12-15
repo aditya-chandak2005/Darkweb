@@ -24,7 +24,7 @@ class SourceInactiveError(Exception):
 
 def normalize_content(content: str) -> str:
     """Normalize whitespace without altering the original evidence."""
-    return re.sub(r"\\s+", " ", content).strip()
+    return re.sub(r"\s+", " ", content).strip()
 
 
 def fingerprint_content(normalized_content: str) -> str:
