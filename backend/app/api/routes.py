@@ -1,5 +1,4 @@
 """Versioned API routes for sources and intelligence ingestion."""
-
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
