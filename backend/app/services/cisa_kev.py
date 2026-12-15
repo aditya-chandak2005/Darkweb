@@ -74,12 +74,12 @@ def _validate_catalog(catalog: dict) -> tuple[str, datetime, list[dict]]:
         raise CisaKevFeedError("CISA dateReleased is not a valid ISO timestamp.") from exc
     if released_at.tzinfo is None:
         raise CisaKevFeedError("CISA dateReleased must include a timezone.")
-    if type(count) is not int or count != len(records):
+    if not isinstance(count, int) or count != len(records):
         raise CisaKevFeedError("CISA catalog count does not match its vulnerabilities array.")
     return version, released_at.astimezone(timezone.utc), records
 
 
-def _record_to_payload(record: dict, source_id: int) -> IngestionRequest | None:
+def _record_to_payload(record: dict) -> IngestionRequest | None:
     """Map one schema-valid KEV entry to the existing evidence-ingestion contract."""
     if not isinstance(record, dict):
         return None
@@ -101,7 +101,7 @@ def _record_to_payload(record: dict, source_id: int) -> IngestionRequest | None:
     evidence = json.dumps(record, ensure_ascii=False, sort_keys=True)
     title = f"{cve_id}: {record['vulnerabilityName']}"
     return IngestionRequest(
-        source_id=source_id,
+        source_id=1,  # Replaced with the registered source ID by the collector.
         external_id=cve_id,
         title=title[:500],
         content=evidence,
@@ -147,11 +147,11 @@ def collect_cisa_kev(
     payloads: list[IngestionRequest] = []
     skipped = 0
     for record in records:
-        payload = _record_to_payload(record, source.id)
+        payload = _record_to_payload(record)
         if payload is None:
             skipped += 1
             continue
-        payloads.append(payload)
+        payloads.append(payload.model_copy(update={"source_id": source.id}))
 
     inserted, duplicates = ingest_intelligence_batch(session, source, payloads)
     collected_at = datetime.now(timezone.utc)
