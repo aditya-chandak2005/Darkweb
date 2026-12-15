@@ -239,7 +239,7 @@ def test_migration_preserves_a_legacy_intelligence_record(tmp_path: Path, monkey
 
     migration_engine = create_engine(_sqlite_url(database_path))
     schema = inspect(migration_engine)
-    assert {"sources", "intelligence", "entities", "intelligence_entities", "threats", "alerts", "collection_runs"}.issubset(
+    assert {"sources", "intelligence", "entities", "intelligence_entities", "threats", "alerts", "collection_runs", "collector_states"}.issubset(
         set(schema.get_table_names())
     )
     fingerprint_index = next(
@@ -257,5 +257,5 @@ def test_migration_preserves_a_legacy_intelligence_record(tmp_path: Path, monkey
         assert record.processing_status == ProcessingStatus.ANALYZED
         assert record.content_fingerprint == _fingerprint("Legacy report content")
         revision = migrated_session.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-        assert revision == "20261216_03"
+        assert revision == "20261216_04"
     migration_engine.dispose()
