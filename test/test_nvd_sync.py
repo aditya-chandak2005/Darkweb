@@ -62,7 +62,7 @@ def test_sync_ingests_modified_cves_and_saves_checkpoint(session):
     assert result.pages_fetched == 1
     assert len(session.scalars(select(Intelligence)).all()) == 2
     state = session.get(CollectorState, "nvd")
-    assert state.last_successful_sync_at == now - timedelta(minutes=2)
+    assert state.last_successful_sync_at.replace(tzinfo=timezone.utc) == now - timedelta(minutes=2)
     assert calls[0][2] == 0
 
 
