@@ -153,7 +153,7 @@ def collect_cisa_kev(
             continue
         payloads.append(payload.model_copy(update={"source_id": source.id}))
 
-    inserted, duplicates = ingest_intelligence_batch(session, source, payloads)
+    inserted, duplicates, updated = ingest_intelligence_batch(session, source, payloads)
     collected_at = datetime.now(timezone.utc)
     source.last_collected_at = collected_at
     session.add(source)
@@ -167,6 +167,7 @@ def collect_cisa_kev(
         records_received=len(records),
         records_inserted=inserted,
         records_duplicated=duplicates,
+        records_updated=updated,
         records_skipped=skipped,
         collected_at=collected_at,
         source_url=CISA_KEV_URL,

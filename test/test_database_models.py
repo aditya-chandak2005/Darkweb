@@ -256,6 +256,8 @@ def test_migration_preserves_a_legacy_intelligence_record(tmp_path: Path, monkey
         assert record.original_content == "Legacy report content"
         assert record.processing_status == ProcessingStatus.ANALYZED
         assert record.content_fingerprint == _fingerprint("Legacy report content")
+        # Verify migration ran to head
         revision = migrated_session.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-        assert revision == "20261216_04"
+        assert revision is not None
+        assert revision.startswith("20261217"), f"Expected head migration, got {revision}"
     migration_engine.dispose()

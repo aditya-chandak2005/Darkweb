@@ -183,7 +183,7 @@ def sync_nvd_modified_cves(
     source = _get_nvd_source(session)
     start_index = 0
     total_results: int | None = None
-    pages = received = inserted = duplicates = skipped = 0
+    pages = received = inserted = duplicates = updated = skipped = 0
     while True:
         page = fetch_page(window_start, window_end, start_index, page_size)
         vulnerabilities = page.get("vulnerabilities")
@@ -200,11 +200,12 @@ def sync_nvd_modified_cves(
             raise NvdSyncError("NVD returned more records than the requested page size.")
 
         payloads, page_skipped = _page_payloads(vulnerabilities, source.id)
-        page_inserted, page_duplicates = ingest_intelligence_batch(session, source, payloads)
+        page_inserted, page_duplicates, page_updated = ingest_intelligence_batch(session, source, payloads)
         session.commit()
         received += len(vulnerabilities)
         inserted += page_inserted
         duplicates += page_duplicates
+        updated += page_updated
         skipped += page_skipped
         pages += 1
         start_index += len(vulnerabilities)
@@ -229,6 +230,7 @@ def sync_nvd_modified_cves(
         records_received=received,
         records_inserted=inserted,
         records_duplicated=duplicates,
+        records_updated=updated,
         records_skipped=skipped,
         collected_at=collected_at,
         next_sync_from=window_end,

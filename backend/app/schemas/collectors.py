@@ -12,6 +12,7 @@ class CisaKevCollectionResult(BaseModel):
     records_received: int
     records_inserted: int
     records_duplicated: int
+    records_updated: int
     records_skipped: int
     collected_at: datetime
     source_url: str

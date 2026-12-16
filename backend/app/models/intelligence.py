@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import TYPE_CHECKING
 
-from sqlalchemy import CheckConstraint, DateTime, Enum, ForeignKey, Index, Integer, String, Text, UniqueConstraint, func
+from sqlalchemy import CheckConstraint, DateTime, Enum, ForeignKey, Index, Integer, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from backend.app.database.connection import Base
@@ -23,7 +23,7 @@ class Intelligence(Base):
     __tablename__ = "intelligence"
     __table_args__ = (
         CheckConstraint("risk_score >= 0 AND risk_score <= 100", name="ck_intelligence_risk_score"),
-        UniqueConstraint("source_id", "external_id", name="uq_intelligence_source_external_id"),
+        # UniqueConstraint on source_id + external_id removed to allow versioning
         Index(
             "uq_intelligence_source_content_fingerprint",
             "source_id",
@@ -33,13 +33,14 @@ class Intelligence(Base):
         Index("ix_intelligence_content_fingerprint", "content_fingerprint"),
         Index("ix_intelligence_processing_status", "processing_status"),
         Index("ix_intelligence_severity", "severity"),
+        # Index for versioning - unique constraint removed to allow multiple versions
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     source_id: Mapped[int] = mapped_column(
         ForeignKey("sources.id", ondelete="RESTRICT"), nullable=False, index=True
     )
-    external_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    external_id: Mapped[str | None] = mapped_column(String(255), nullable=True, index=True)
     title: Mapped[str] = mapped_column(String(500), nullable=False)
     original_content: Mapped[str] = mapped_column(Text, nullable=False)
     normalized_content: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -58,6 +59,10 @@ class Intelligence(Base):
         server_default=ProcessingStatus.NEW.value,
         nullable=False,
     )
+    version: Mapped[int] = mapped_column(Integer, default=1, server_default="1", nullable=False)
+    previous_version_id: Mapped[int | None] = mapped_column(
+        ForeignKey("intelligence.id", ondelete="SET NULL"), nullable=True
+    )
     collected_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, server_default=func.now(), nullable=False
     )
@@ -75,3 +80,6 @@ class Intelligence(Base):
         back_populates="intelligence_items",
     )
     threat: Mapped[Threat | None] = relationship(back_populates="intelligence", uselist=False)
+    previous_version: Mapped["Intelligence | None"] = relationship(
+        "Intelligence", remote_side=[id], backref="next_version"
+    )

@@ -28,6 +28,12 @@ class Alert(Base):
     threat_id: Mapped[int] = mapped_column(ForeignKey("threats.id", ondelete="RESTRICT"), nullable=False, index=True)
     title: Mapped[str] = mapped_column(String(500), nullable=False)
     description: Mapped[str] = mapped_column(Text, nullable=False)
+
+    # Convenience property for accessing intelligence_id through threat
+    @property
+    def intelligence_id(self) -> int | None:
+        """Get the intelligence record ID through the threat relationship."""
+        return self.threat.intelligence_id if self.threat else None
     severity: Mapped[Severity] = mapped_column(
         Enum(Severity, name="alert_severity", native_enum=False, create_constraint=True, validate_strings=True),
         nullable=False,

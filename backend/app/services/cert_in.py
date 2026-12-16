@@ -161,7 +161,7 @@ def collect_cert_in_advisories(
         )
         for item in records
     ]
-    inserted, duplicates = ingest_intelligence_batch(session, source, payloads)
+    inserted, duplicates, updated = ingest_intelligence_batch(session, source, payloads)
     collected_at = datetime.now(timezone.utc)
     source.last_collected_at = collected_at
     session.add(source)
@@ -172,6 +172,7 @@ def collect_cert_in_advisories(
         records_received=len(records),
         records_inserted=inserted,
         records_duplicated=duplicates,
+        records_updated=updated,
         records_skipped=0,
         collected_at=collected_at,
         source_url=page_url,

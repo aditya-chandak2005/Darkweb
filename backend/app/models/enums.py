@@ -23,6 +23,7 @@ class ProcessingStatus(str, Enum):
     ANALYZED = "ANALYZED"
     ALERTED = "ALERTED"
     FAILED = "FAILED"
+    ARCHIVED = "ARCHIVED"
 
 
 class EntityType(str, Enum):

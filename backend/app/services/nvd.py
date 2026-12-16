@@ -130,7 +130,7 @@ def collect_nvd_cve(session: Session, cve_id: str, record: dict | None = None) -
         threat_type="VULNERABILITY_NVD",
         severity=_severity(cvss_severity),
     )
-    inserted, duplicates = ingest_intelligence_batch(session, source, [request])
+    inserted, duplicates, updated = ingest_intelligence_batch(session, source, [request])
     collected_at = datetime.now(timezone.utc)
     source.last_collected_at = collected_at
     session.add(source)
@@ -138,6 +138,6 @@ def collect_nvd_cve(session: Session, cve_id: str, record: dict | None = None) -
     return NvdCollectionResult(
         source_id=source.id, cve_id=cve_id, description=description,
         cvss_version=version, cvss_score=score, cvss_severity=cvss_severity,
-        records_inserted=inserted, records_duplicated=duplicates,
+        records_inserted=inserted, records_duplicated=duplicates, records_updated=updated,
         collected_at=collected_at, source_url=f"{NVD_API_URL}?cveId={cve_id}",
     )
