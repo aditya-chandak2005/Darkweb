@@ -36,7 +36,9 @@ def determine_severity(risk_score: int) -> Severity:
     return Severity.LOW
 
 
-def fetch_intelligence_for_scoring(db: Session, intelligence_id: int) -> Optional[Intelligence]:
+def fetch_intelligence_for_scoring(
+    db: Session, intelligence_id: int
+) -> Optional[Intelligence]:
     """Retrieve an intelligence record for scoring."""
     return db.get(Intelligence, intelligence_id)
 
@@ -59,7 +61,7 @@ def process_threat_assessment(
         sector_vulnerability=factors.sector_vulnerability,
         temporal_degradation=factors.temporal_degradation,
     )
-    
+
     severity = determine_severity(risk_score)
 
     threat = Threat(
@@ -68,9 +70,11 @@ def process_threat_assessment(
         severity=severity.value,
         risk_score=risk_score,
         confidence=factors.confidence_factor,
-        analysis_summary="Automated assessment based on {0} base risk".format(factors.base_risk),
+        analysis_summary="Automated assessment based on {0} base risk".format(
+            factors.base_risk
+        ),
     )
-    
+
     db.add(threat)
     db.flush()
 
@@ -79,18 +83,20 @@ def process_threat_assessment(
         alert = Alert(
             threat_id=threat.id,
             title="High Risk Threat: {0}".format(intel.title or "Unnamed"),
-            description="Automated alert generated for threat with risk score {0}".format(risk_score),
+            description="Automated alert generated for threat with risk score {0}".format(
+                risk_score
+            ),
             severity=severity.value,
             risk_score=risk_score,
             status=AlertStatus.NEW.value,
         )
         db.add(alert)
-    
+
     db.commit()
     if alert:
         db.refresh(alert)
     db.refresh(threat)
-    
+
     return threat, alert
 
 
@@ -100,12 +106,14 @@ def batch_process_threats(
     min_risk_score: int = 50,
 ) -> dict[str, Any]:
     """Process a batch of unscored intelligence records."""
-    query = select(Intelligence).outerjoin(Threat).where(Threat.id == None).limit(limit)
+    query = (
+        select(Intelligence).outerjoin(Threat).where(Threat.id.is_(None)).limit(limit)
+    )
     unscored_intel = db.scalars(query).all()
-    
+
     processed_count = 0
     alerts_generated = 0
-    
+
     for intel in unscored_intel:
         factors = ThreatScoreFactors(
             base_risk=70,  # Assumption for batch
@@ -123,7 +131,7 @@ def batch_process_threats(
                 alerts_generated += 1
         except Exception:
             continue
-            
+
     return {
         "processed": processed_count,
         "alerts_generated": alerts_generated,

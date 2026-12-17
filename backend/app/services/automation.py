@@ -4,12 +4,12 @@ NVD remains manual in this phase: the existing adapter performs single-CVE
 lookups, not a bounded incremental feed sync. It will be scheduled after that
 incremental collector is implemented and tested.
 """
+
 from __future__ import annotations
 
 import threading
 import time
 from datetime import datetime, timezone
-from typing import Callable
 
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.interval import IntervalTrigger
@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 
 from backend.app.core.config import create_settings
 from backend.app.database.connection import SessionLocal
-from backend.app.models import CollectionRun, Intelligence, Source
+from backend.app.models import CollectionRun, Intelligence
 from backend.app.services.cisa_kev import collect_cisa_kev
 from backend.app.services.cert_in import collect_cert_in_advisories
 from backend.app.services.nvd_sync import sync_nvd_modified_cves
@@ -49,7 +49,11 @@ def execute_collector(source_key: str, trigger: str = "SCHEDULED") -> dict:
         raise ValueError(f"Unsupported automated collector: {source_key}")
     lock = _source_locks[source_key]
     if not lock.acquire(blocking=False):
-        return {"source_key": source_key, "status": "SKIPPED", "reason": "A run is already active."}
+        return {
+            "source_key": source_key,
+            "status": "SKIPPED",
+            "reason": "A run is already active.",
+        }
 
     started = datetime.now(timezone.utc)
     started_clock = time.perf_counter()
@@ -103,20 +107,28 @@ def execute_collector(source_key: str, trigger: str = "SCHEDULED") -> dict:
                 if run.error_message:
                     run.error_message += f"; Analysis error: {type(analysis_exc).__name__}: {analysis_exc}"
                 else:
-                    run.error_message = f"Analysis error: {type(analysis_exc).__name__}: {analysis_exc}"
+                    run.error_message = (
+                        f"Analysis error: {type(analysis_exc).__name__}: {analysis_exc}"
+                    )
 
         # Auto-trigger IOC-based alert generation for analyzed records
         try:
-            alert_stats = generate_alerts_from_analyzed_records(db, limit=run.records_analyzed or 50)
+            alert_stats = generate_alerts_from_analyzed_records(
+                db, limit=run.records_analyzed or 50
+            )
             if alert_stats.get("alerts_generated", 0) > 0:
                 # Track alerts generated as part of IOC pipeline
                 pass  # Alerts are now part of the threat assessment workflow
         except Exception as alert_exc:
             # Log but don't fail the collection run
             if run.error_message:
-                run.error_message += f"; IOC alert error: {type(alert_exc).__name__}: {alert_exc}"
+                run.error_message += (
+                    f"; IOC alert error: {type(alert_exc).__name__}: {alert_exc}"
+                )
             else:
-                run.error_message = f"IOC alert error: {type(alert_exc).__name__}: {alert_exc}"
+                run.error_message = (
+                    f"IOC alert error: {type(alert_exc).__name__}: {alert_exc}"
+                )
 
         return {
             "source_key": source_key,
@@ -133,7 +145,11 @@ def execute_collector(source_key: str, trigger: str = "SCHEDULED") -> dict:
         db.rollback()
         run.status = "FAILED"
         run.error_message = f"{type(exc).__name__}: {str(exc)}"[:2000]
-        return {"source_key": source_key, "status": "FAILED", "error": run.error_message}
+        return {
+            "source_key": source_key,
+            "status": "FAILED",
+            "error": run.error_message,
+        }
     finally:
         run.finished_at = datetime.now(timezone.utc)
         run.duration_ms = max(0, int((time.perf_counter() - started_clock) * 1000))
@@ -186,17 +202,21 @@ def scheduler_status() -> dict:
     config = get_schedule_config()
     for source_key, minutes in config.items():
         job = scheduler.get_job(f"darkweb-{source_key}") if running else None
-        schedules.append({
-            "source_key": source_key,
-            "enabled": running,
-            "interval_minutes": minutes,
-            "next_run_at": job.next_run_time if job else None,
-        })
+        schedules.append(
+            {
+                "source_key": source_key,
+                "enabled": running,
+                "interval_minutes": minutes,
+                "next_run_at": job.next_run_time if job else None,
+            }
+        )
     return {"scheduler_running": running, "schedules": schedules}
 
 
 def list_collection_runs(db: Session, source_key: str | None = None, limit: int = 50):
-    query = select(CollectionRun).order_by(CollectionRun.started_at.desc(), CollectionRun.id.desc())
+    query = select(CollectionRun).order_by(
+        CollectionRun.started_at.desc(), CollectionRun.id.desc()
+    )
     if source_key:
         query = query.where(CollectionRun.source_key == source_key)
     return db.scalars(query.limit(limit)).all()
@@ -214,7 +234,6 @@ def process_ioc_alerts_for_intelligence(
 
     Returns dict with alert generation results.
     """
-    from backend.app.models import Alert
 
     alert = check_intelligence_for_iocs(db, intelligence_id, risk_threshold)
     if alert:
@@ -244,28 +263,34 @@ def generate_alerts_from_analyzed_records(
 
     Returns dict with statistics about alerts generated.
     """
-    from backend.app.models.enums import ProcessingStatus, AlertStatus
+    from backend.app.models.enums import ProcessingStatus
     from backend.app.models import Threat
 
     alert_stats = scan_analyzed_intelligence_for_iocs(db, limit, risk_threshold)
 
     # Also check for analyzed records without threats that have high-risk entities
-    analyzed_without_threats = db.execute(
-        select(Intelligence)
-        .where(
-            Intelligence.processing_status == ProcessingStatus.ANALYZED,
-            Intelligence.id.not_in(
-                select(Threat.intelligence_id)
+    analyzed_without_threats = (
+        db.execute(
+            select(Intelligence).where(
+                Intelligence.processing_status == ProcessingStatus.ANALYZED,
+                Intelligence.id.not_in(select(Threat.intelligence_id)),
             )
         )
-    ).scalars().limit(limit).all()
+        .scalars()
+        .limit(limit)
+        .all()
+    )
 
     for intel in analyzed_without_threats:
         try:
             alert = auto_generate_alerts_from_entities(db, intel.id)
             if alert:
-                alert_stats["alerts_generated"] = alert_stats.get("alerts_generated", 0) + 1
+                alert_stats["alerts_generated"] = (
+                    alert_stats.get("alerts_generated", 0) + 1
+                )
         except Exception as e:
-            alert_stats.setdefault("errors", []).append(f"Intel {intel.id}: {str(e)[:100]}")
+            alert_stats.setdefault("errors", []).append(
+                f"Intel {intel.id}: {str(e)[:100]}"
+            )
 
     return alert_stats

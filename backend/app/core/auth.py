@@ -11,6 +11,7 @@ Configuration:
 - RATE_LIMIT_WINDOW_SECONDS: Window duration in seconds (default: 60)
 - REDIS_URL: Optional Redis URL for distributed rate limiting
 """
+
 from __future__ import annotations
 
 import os
@@ -33,7 +34,9 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
     with multiple instances, set REDIS_URL environment variable.
     """
 
-    def __init__(self, app, rate_limit_requests: int = 100, rate_limit_window_seconds: int = 60):
+    def __init__(
+        self, app, rate_limit_requests: int = 100, rate_limit_window_seconds: int = 60
+    ):
         super().__init__(app)
         self.rate_limit_requests = rate_limit_requests
         self.rate_limit_window_seconds = rate_limit_window_seconds
@@ -52,6 +55,7 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
                 import redis.asyncio as aioredis
             except ImportError:
                 import logging
+
                 logging.getLogger(__name__).warning(
                     "REDIS_URL set but redis package not installed; "
                     "falling back to in-memory rate limiting"
@@ -71,22 +75,29 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
             if not allowed:
                 return JSONResponse(
                     status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-                    content={"detail": f"Rate limit exceeded. Retry after {self.rate_limit_window_seconds} seconds."},
+                    content={
+                        "detail": f"Rate limit exceeded. Retry after {self.rate_limit_window_seconds} seconds."
+                    },
                     headers={"Retry-After": str(self.rate_limit_window_seconds)},
                 )
         else:
             # Use in-memory rate limiting
             now = time.time()
             self._requests[client_id] = [
-                t for t in self._requests[client_id]
+                t
+                for t in self._requests[client_id]
                 if now - t < self.rate_limit_window_seconds
             ]
 
             if len(self._requests[client_id]) >= self.rate_limit_requests:
-                retry_after = self.rate_limit_window_seconds - (now - self._requests[client_id][0])
+                retry_after = self.rate_limit_window_seconds - (
+                    now - self._requests[client_id][0]
+                )
                 return JSONResponse(
                     status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-                    content={"detail": f"Rate limit exceeded. Retry after {int(retry_after)} seconds."},
+                    content={
+                        "detail": f"Rate limit exceeded. Retry after {int(retry_after)} seconds."
+                    },
                     headers={"Retry-After": str(int(retry_after))},
                 )
             self._requests[client_id].append(now)
@@ -161,6 +172,7 @@ async def verify_api_key(
 
 def require_api_key() -> Callable:
     """Dependency decorator for endpoints requiring API key authentication."""
+
     async def verify(api_key: Optional[str] = Depends(verify_api_key)) -> Optional[str]:
         if api_key is None:
             raise HTTPException(
@@ -169,4 +181,5 @@ def require_api_key() -> Callable:
                 headers={"WWW-Authenticate": "ApiKey"},
             )
         return api_key
+
     return verify

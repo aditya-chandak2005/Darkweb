@@ -4,7 +4,6 @@ from collections.abc import Generator
 from pathlib import Path
 
 from sqlalchemy import Engine, create_engine, event
-from sqlalchemy.engine import URL
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from backend.app.core.config import create_settings
@@ -50,7 +49,9 @@ def create_database_engine(database_url: str | None = None) -> Engine:
 
 DATABASE_URL = get_database_url()
 engine = create_database_engine(DATABASE_URL)
-SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine, expire_on_commit=False)
+SessionLocal = sessionmaker(
+    autocommit=False, autoflush=False, bind=engine, expire_on_commit=False
+)
 
 
 class Base(DeclarativeBase):

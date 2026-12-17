@@ -1,4 +1,5 @@
 """Schemas for the official CERT-In public advisory index collector."""
+
 from datetime import datetime
 from pydantic import BaseModel, ConfigDict
 

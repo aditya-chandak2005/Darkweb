@@ -10,6 +10,7 @@ Configuration is loaded from environment variables:
 - SLACK_WEBHOOK_URL
 - WEBHOOK_URL
 """
+
 from __future__ import annotations
 
 import logging
@@ -65,12 +66,14 @@ class NotificationConfig:
     @property
     def smtp_configured(self) -> bool:
         """Check if SMTP is properly configured for sending emails."""
-        return all([
-            self.smtp_host,
-            self.smtp_from,
-            self.smtp_username,
-            self.smtp_password,
-        ])
+        return all(
+            [
+                self.smtp_host,
+                self.smtp_from,
+                self.smtp_username,
+                self.smtp_password,
+            ]
+        )
 
     @property
     def slack_configured(self) -> bool:
@@ -112,7 +115,9 @@ def _load_config_from_env() -> NotificationConfig:
         smtp_username=_value("SMTP_USERNAME", getattr(fallback, "smtp_username", None)),
         smtp_password=_value("SMTP_PASSWORD", getattr(fallback, "smtp_password", None)),
         smtp_from=_value("SMTP_FROM", getattr(fallback, "smtp_from", None)),
-        slack_webhook_url=_value("SLACK_WEBHOOK_URL", getattr(fallback, "slack_webhook_url", None)),
+        slack_webhook_url=_value(
+            "SLACK_WEBHOOK_URL", getattr(fallback, "slack_webhook_url", None)
+        ),
         webhook_url=_value("WEBHOOK_URL", getattr(fallback, "webhook_url", None)),
     )
 
@@ -233,9 +238,21 @@ async def send_slack_message(
                     "title": formatted["title"],
                     "text": formatted["description"],
                     "fields": [
-                        {"title": "Severity", "value": formatted["severity"], "short": True},
-                        {"title": "Risk Score", "value": str(formatted["risk_score"]), "short": True},
-                        {"title": "Alert ID", "value": str(formatted["alert_id"]), "short": True},
+                        {
+                            "title": "Severity",
+                            "value": formatted["severity"],
+                            "short": True,
+                        },
+                        {
+                            "title": "Risk Score",
+                            "value": str(formatted["risk_score"]),
+                            "short": True,
+                        },
+                        {
+                            "title": "Alert ID",
+                            "value": str(formatted["alert_id"]),
+                            "short": True,
+                        },
                     ],
                     "footer": "DARKWEB Threat Intelligence Platform",
                 }
@@ -351,9 +368,12 @@ def check_intelligence_for_notifications(db_session, alert_id: int) -> list[Aler
     from sqlalchemy import select
     from backend.app.models import Alert
 
-    alerts = db_session.execute(
-        select(Alert)
-        .where(Alert.id == alert_id, Alert.status == "NEW")
-    ).scalars().all()
+    alerts = (
+        db_session.execute(
+            select(Alert).where(Alert.id == alert_id, Alert.status == "NEW")
+        )
+        .scalars()
+        .all()
+    )
 
     return alerts

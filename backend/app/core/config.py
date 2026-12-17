@@ -123,35 +123,67 @@ def create_settings() -> Settings:
         app_name=_get_env("APP_NAME", _get_env("DARKWEB_APP_NAME", "DARKWEB")),
         app_version=_get_env("APP_VERSION", _get_env("DARKWEB_APP_VERSION", "1.1.0")),
         debug=_get_env_bool("DEBUG", _get_env_bool("DARKWEB_DEBUG", False)),
-        environment=_get_env("ENVIRONMENT", _get_env("DARKWEB_ENVIRONMENT", "development")),
-        database_url=_get_env("DATABASE_URL", _get_env("DARKWEB_DATABASE_URL", "sqlite:///darkweb.db")),
+        environment=_get_env(
+            "ENVIRONMENT", _get_env("DARKWEB_ENVIRONMENT", "development")
+        ),
+        database_url=_get_env(
+            "DATABASE_URL", _get_env("DARKWEB_DATABASE_URL", "sqlite:///darkweb.db")
+        ),
         api_host=_get_env("API_HOST", _get_env("DARKWEB_API_HOST", "0.0.0.0")),
         api_port=_get_env_int("API_PORT", _get_env_int("DARKWEB_API_PORT", 8000)),
         api_workers=_get_env_int("API_WORKERS", _get_env_int("DARKWEB_API_WORKERS", 1)),
-        scheduler_enabled=_get_env_bool("SCHEDULER_ENABLED", _get_env_bool("DARKWEB_SCHEDULER_ENABLED", True)),
-        cisa_interval_minutes=_get_env_int("CISA_INTERVAL_MINUTES", _get_env_int("DARKWEB_CISA_INTERVAL_MINUTES", 360)),
-        certin_interval_minutes=_get_env_int("CERTIN_INTERVAL_MINUTES", _get_env_int("DARKWEB_CERTIN_INTERVAL_MINUTES", 360)),
-        nvd_interval_minutes=_get_env_int("NVD_INTERVAL_MINUTES", _get_env_int("DARKWEB_NVD_INTERVAL_MINUTES", 720)),
-        nvd_api_key=_get_env("NVD_API_KEY", _get_env("DARKWEB_NVD_API_KEY", None)) or None,
+        scheduler_enabled=_get_env_bool(
+            "SCHEDULER_ENABLED", _get_env_bool("DARKWEB_SCHEDULER_ENABLED", True)
+        ),
+        cisa_interval_minutes=_get_env_int(
+            "CISA_INTERVAL_MINUTES", _get_env_int("DARKWEB_CISA_INTERVAL_MINUTES", 360)
+        ),
+        certin_interval_minutes=_get_env_int(
+            "CERTIN_INTERVAL_MINUTES",
+            _get_env_int("DARKWEB_CERTIN_INTERVAL_MINUTES", 360),
+        ),
+        nvd_interval_minutes=_get_env_int(
+            "NVD_INTERVAL_MINUTES", _get_env_int("DARKWEB_NVD_INTERVAL_MINUTES", 720)
+        ),
+        nvd_api_key=_get_env("NVD_API_KEY", _get_env("DARKWEB_NVD_API_KEY", None))
+        or None,
         api_key=_get_env("API_KEY", _get_env("DARKWEB_API_KEY", None)) or None,
-        cors_origins=_get_env_list("CORS_ORIGINS", _get_env_list("DARKWEB_CORS_ORIGINS", ["*"])),
+        cors_origins=_get_env_list(
+            "CORS_ORIGINS", _get_env_list("DARKWEB_CORS_ORIGINS", ["*"])
+        ),
         log_level=_get_env("LOG_LEVEL", _get_env("DARKWEB_LOG_LEVEL", "INFO")),
         log_format=_get_env("LOG_FORMAT", _get_env("DARKWEB_LOG_FORMAT", "json")),
-        rate_limit_requests=_get_env_int("RATE_LIMIT_REQUESTS", _get_env_int("DARKWEB_RATE_LIMIT_REQUESTS", 100)),
-        rate_limit_window_seconds=_get_env_int("RATE_LIMIT_WINDOW_SECONDS", _get_env_int("DARKWEB_RATE_LIMIT_WINDOW_SECONDS", 60)),
+        rate_limit_requests=_get_env_int(
+            "RATE_LIMIT_REQUESTS", _get_env_int("DARKWEB_RATE_LIMIT_REQUESTS", 100)
+        ),
+        rate_limit_window_seconds=_get_env_int(
+            "RATE_LIMIT_WINDOW_SECONDS",
+            _get_env_int("DARKWEB_RATE_LIMIT_WINDOW_SECONDS", 60),
+        ),
         redis_url=_get_env("REDIS_URL", _get_env("DARKWEB_REDIS_URL", None)) or None,
-        notification_enabled=_get_env_bool("NOTIFICATION_ENABLED", _get_env_bool("DARKWEB_NOTIFICATION_ENABLED", True)),
+        notification_enabled=_get_env_bool(
+            "NOTIFICATION_ENABLED", _get_env_bool("DARKWEB_NOTIFICATION_ENABLED", True)
+        ),
         smtp_host=_get_env("SMTP_HOST", _get_env("DARKWEB_SMTP_HOST", None)) or None,
         smtp_port=_get_env_int("SMTP_PORT", _get_env_int("DARKWEB_SMTP_PORT", 587)),
-        smtp_username=_get_env("SMTP_USERNAME", _get_env("DARKWEB_SMTP_USERNAME", None)) or None,
-        smtp_password=_get_env("SMTP_PASSWORD", _get_env("DARKWEB_SMTP_PASSWORD", None)) or None,
+        smtp_username=_get_env("SMTP_USERNAME", _get_env("DARKWEB_SMTP_USERNAME", None))
+        or None,
+        smtp_password=_get_env("SMTP_PASSWORD", _get_env("DARKWEB_SMTP_PASSWORD", None))
+        or None,
         smtp_from=_get_env("SMTP_FROM", _get_env("DARKWEB_SMTP_FROM", None)) or None,
-        slack_webhook_url=_get_env("SLACK_WEBHOOK_URL", _get_env("DARKWEB_SLACK_WEBHOOK_URL", None)) or None,
-        webhook_url=_get_env("WEBHOOK_URL", _get_env("DARKWEB_WEBHOOK_URL", None)) or None,
+        slack_webhook_url=_get_env(
+            "SLACK_WEBHOOK_URL", _get_env("DARKWEB_SLACK_WEBHOOK_URL", None)
+        )
+        or None,
+        webhook_url=_get_env("WEBHOOK_URL", _get_env("DARKWEB_WEBHOOK_URL", None))
+        or None,
         alert_notification_email_recipients=_get_env_list(
-            "ALERT_EMAIL_RECIPIENTS", _get_env_list("DARKWEB_ALERT_EMAIL_RECIPIENTS", [])
+            "ALERT_EMAIL_RECIPIENTS",
+            _get_env_list("DARKWEB_ALERT_EMAIL_RECIPIENTS", []),
         ),
-        metrics_enabled=_get_env_bool("METRICS_ENABLED", _get_env_bool("DARKWEB_METRICS_ENABLED", True)),
+        metrics_enabled=_get_env_bool(
+            "METRICS_ENABLED", _get_env_bool("DARKWEB_METRICS_ENABLED", True)
+        ),
     )
 
 
@@ -175,7 +207,9 @@ def validate_settings(settings: Settings) -> list[str]:
         if settings.debug:
             problems.append("DEBUG must be false in production")
         if settings.cors_origins == ["*"]:
-            problems.append("CORS_ORIGINS must not be '*' in production; list explicit origins")
+            problems.append(
+                "CORS_ORIGINS must not be '*' in production; list explicit origins"
+            )
         if settings.database_url.startswith("sqlite"):
             problems.append("SQLite is not recommended for production; use PostgreSQL")
         if settings.smtp_password and not settings.smtp_host:
@@ -205,11 +239,21 @@ def validate_settings(settings: Settings) -> list[str]:
     if settings.rate_limit_window_seconds < 1:
         problems.append("RATE_LIMIT_WINDOW_SECONDS must be at least 1")
 
-    if settings.redis_url and not settings.redis_url.startswith(("redis://", "rediss://", "unix://")):
+    if settings.redis_url and not settings.redis_url.startswith(
+        ("redis://", "rediss://", "unix://")
+    ):
         problems.append("REDIS_URL must start with redis://, rediss://, or unix://")
 
-    if settings.log_level.upper() not in ("DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"):
-        problems.append(f"LOG_LEVEL '{settings.log_level}' is not one of DEBUG, INFO, WARNING, ERROR, CRITICAL")
+    if settings.log_level.upper() not in (
+        "DEBUG",
+        "INFO",
+        "WARNING",
+        "ERROR",
+        "CRITICAL",
+    ):
+        problems.append(
+            f"LOG_LEVEL '{settings.log_level}' is not one of DEBUG, INFO, WARNING, ERROR, CRITICAL"
+        )
 
     return problems
 

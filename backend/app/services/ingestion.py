@@ -3,6 +3,7 @@
 External collection is handled by authorized feed adapters. Batch ingestion
 uses one transaction so large public catalogs do not cause one commit per row.
 """
+
 from hashlib import sha256
 import re
 
@@ -10,7 +11,6 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from backend.app.models import Intelligence, Source
-from backend.app.models.enums import ProcessingStatus
 from backend.app.schemas.ingestion import IngestionRequest
 
 
@@ -31,7 +31,9 @@ def fingerprint_content(normalized_content: str) -> str:
     return sha256(normalized_content.encode("utf-8")).hexdigest()
 
 
-def ingest_intelligence(session: Session, payload: IngestionRequest) -> tuple[Intelligence, bool]:
+def ingest_intelligence(
+    session: Session, payload: IngestionRequest
+) -> tuple[Intelligence, bool]:
     """Persist one record, returning the existing row when it is a duplicate.
 
     If an existing record has the same external_id but different content (updated evidence),
@@ -50,19 +52,25 @@ def ingest_intelligence(session: Session, payload: IngestionRequest) -> tuple[In
     fingerprint = fingerprint_content(normalized)
 
     # First check for exact content match (same fingerprint)
-    existing = session.scalar(select(Intelligence).where(
-        Intelligence.source_id == source.id,
-        Intelligence.content_fingerprint == fingerprint,
-    ))
+    existing = session.scalar(
+        select(Intelligence).where(
+            Intelligence.source_id == source.id,
+            Intelligence.content_fingerprint == fingerprint,
+        )
+    )
     if existing is not None:
         return existing, True
 
     # Check for same external_id with different content (updated evidence)
     if payload.external_id:
-        existing_by_ext = session.scalar(select(Intelligence).where(
-            Intelligence.source_id == source.id,
-            Intelligence.external_id == payload.external_id,
-        ).order_by(Intelligence.version.desc()))
+        existing_by_ext = session.scalar(
+            select(Intelligence)
+            .where(
+                Intelligence.source_id == source.id,
+                Intelligence.external_id == payload.external_id,
+            )
+            .order_by(Intelligence.version.desc())
+        )
 
         if existing_by_ext is not None:
             # Content changed - create new version
@@ -71,10 +79,15 @@ def ingest_intelligence(session: Session, payload: IngestionRequest) -> tuple[In
             session.add(old_record)
 
             record = Intelligence(
-                source=source, external_id=payload.external_id, title=payload.title,
-                original_content=payload.content, normalized_content=normalized,
-                content_fingerprint=fingerprint, threat_type=payload.threat_type,
-                severity=payload.severity, risk_score=0,
+                source=source,
+                external_id=payload.external_id,
+                title=payload.title,
+                original_content=payload.content,
+                normalized_content=normalized,
+                content_fingerprint=fingerprint,
+                threat_type=payload.threat_type,
+                severity=payload.severity,
+                risk_score=0,
                 processing_status=ProcessingStatus.NEW,
                 version=old_record.version + 1,
                 previous_version_id=old_record.id,
@@ -85,10 +98,12 @@ def ingest_intelligence(session: Session, payload: IngestionRequest) -> tuple[In
             except Exception:
                 session.rollback()
                 # Check if concurrent insert happened
-                concurrent = session.scalar(select(Intelligence).where(
-                    Intelligence.source_id == source.id,
-                    Intelligence.content_fingerprint == fingerprint,
-                ))
+                concurrent = session.scalar(
+                    select(Intelligence).where(
+                        Intelligence.source_id == source.id,
+                        Intelligence.content_fingerprint == fingerprint,
+                    )
+                )
                 if concurrent is not None:
                     return concurrent, True
                 raise
@@ -97,10 +112,15 @@ def ingest_intelligence(session: Session, payload: IngestionRequest) -> tuple[In
 
     # No existing record - create new
     record = Intelligence(
-        source=source, external_id=payload.external_id, title=payload.title,
-        original_content=payload.content, normalized_content=normalized,
-        content_fingerprint=fingerprint, threat_type=payload.threat_type,
-        severity=payload.severity, risk_score=0,
+        source=source,
+        external_id=payload.external_id,
+        title=payload.title,
+        original_content=payload.content,
+        normalized_content=normalized,
+        content_fingerprint=fingerprint,
+        threat_type=payload.threat_type,
+        severity=payload.severity,
+        risk_score=0,
         processing_status=ProcessingStatus.NEW,
         version=1,
     )
@@ -109,10 +129,12 @@ def ingest_intelligence(session: Session, payload: IngestionRequest) -> tuple[In
         session.commit()
     except Exception:
         session.rollback()
-        concurrent = session.scalar(select(Intelligence).where(
-            Intelligence.source_id == source.id,
-            Intelligence.content_fingerprint == fingerprint,
-        ))
+        concurrent = session.scalar(
+            select(Intelligence).where(
+                Intelligence.source_id == source.id,
+                Intelligence.content_fingerprint == fingerprint,
+            )
+        )
         if concurrent is not None:
             return concurrent, True
         raise
@@ -134,9 +156,12 @@ def ingest_intelligence_batch(
 
     # Load existing records for this source
     existing_records = session.execute(
-        select(Intelligence.external_id, Intelligence.content_fingerprint, Intelligence.id, Intelligence.version).where(
-            Intelligence.source_id == source.id
-        )
+        select(
+            Intelligence.external_id,
+            Intelligence.content_fingerprint,
+            Intelligence.id,
+            Intelligence.version,
+        ).where(Intelligence.source_id == source.id)
     ).all()
 
     seen_fingerprints = {fingerprint for _, fingerprint, _, _ in existing_records}
@@ -162,7 +187,9 @@ def ingest_intelligence_batch(
 
         # Same external_id but different content - update (new version)
         if payload.external_id and payload.external_id in seen_external_ids:
-            old_id, old_version, old_fingerprint = seen_external_ids[payload.external_id]
+            old_id, old_version, old_fingerprint = seen_external_ids[
+                payload.external_id
+            ]
 
             # Archive old record
             old_record = session.get(Intelligence, old_id)
@@ -171,7 +198,34 @@ def ingest_intelligence_batch(
                 session.add(old_record)
 
             # Create new version
-            session.add(Intelligence(
+            session.add(
+                Intelligence(
+                    source_id=source.id,
+                    external_id=payload.external_id,
+                    title=payload.title,
+                    original_content=payload.content,
+                    normalized_content=normalized,
+                    content_fingerprint=fingerprint,
+                    threat_type=payload.threat_type,
+                    severity=payload.severity,
+                    risk_score=0,
+                    processing_status=ProcessingStatus.NEW,
+                    version=old_version + 1,
+                    previous_version_id=old_id,
+                )
+            )
+            updated += 1
+            seen_fingerprints.add(fingerprint)
+            seen_external_ids[payload.external_id] = (
+                None,
+                old_version + 1,
+                fingerprint,
+            )  # Mark as updated
+            continue
+
+        # New record
+        session.add(
+            Intelligence(
                 source_id=source.id,
                 external_id=payload.external_id,
                 title=payload.title,
@@ -182,28 +236,9 @@ def ingest_intelligence_batch(
                 severity=payload.severity,
                 risk_score=0,
                 processing_status=ProcessingStatus.NEW,
-                version=old_version + 1,
-                previous_version_id=old_id,
-            ))
-            updated += 1
-            seen_fingerprints.add(fingerprint)
-            seen_external_ids[payload.external_id] = (None, old_version + 1, fingerprint)  # Mark as updated
-            continue
-
-        # New record
-        session.add(Intelligence(
-            source_id=source.id,
-            external_id=payload.external_id,
-            title=payload.title,
-            original_content=payload.content,
-            normalized_content=normalized,
-            content_fingerprint=fingerprint,
-            threat_type=payload.threat_type,
-            severity=payload.severity,
-            risk_score=0,
-            processing_status=ProcessingStatus.NEW,
-            version=1,
-        ))
+                version=1,
+            )
+        )
         inserted += 1
         seen_fingerprints.add(fingerprint)
         if payload.external_id:

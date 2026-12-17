@@ -1,4 +1,5 @@
 """NVD CVE API 2.0 adapter for authorized vulnerability enrichment."""
+
 from __future__ import annotations
 
 import json
@@ -14,7 +15,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from backend.app.models import Source
-from backend.app.models.enums import ProcessingStatus, Severity, SourceType
+from backend.app.models.enums import Severity, SourceType
 from backend.app.schemas.ingestion import IngestionRequest
 from backend.app.schemas.nvd import NvdCollectionResult
 from backend.app.services.ingestion import ingest_intelligence_batch
@@ -23,8 +24,10 @@ NVD_API_URL = "https://services.nvd.nist.gov/rest/json/cves/2.0"
 NVD_SOURCE_IDENTIFIER = "https://services.nvd.nist.gov/rest/json/cves/2.0"
 CVE_PATTERN = re.compile(r"^CVE-[0-9]{4}-[0-9]{4,19}$")
 
+
 class NvdApiError(Exception):
     """Raised for invalid or unavailable NVD API responses."""
+
 
 def fetch_nvd_cve(cve_id: str, timeout: float = 20.0) -> dict:
     if not CVE_PATTERN.fullmatch(cve_id):
@@ -54,14 +57,21 @@ def fetch_nvd_cve(cve_id: str, timeout: float = 20.0) -> dict:
         payload = json.loads(raw.decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise NvdApiError("NVD returned invalid JSON.") from exc
-    if not isinstance(payload, dict) or not isinstance(payload.get("vulnerabilities"), list):
+    if not isinstance(payload, dict) or not isinstance(
+        payload.get("vulnerabilities"), list
+    ):
         raise NvdApiError("NVD response has an unexpected structure.")
     return payload
 
+
 def _extract_cvss(cve: dict) -> tuple[str | None, float | None, str | None]:
     metrics = cve.get("metrics") or {}
-    for key, version in (("cvssMetricV40", "4.0"), ("cvssMetricV31", "3.1"),
-                         ("cvssMetricV30", "3.0"), ("cvssMetricV2", "2.0")):
+    for key, version in (
+        ("cvssMetricV40", "4.0"),
+        ("cvssMetricV31", "3.1"),
+        ("cvssMetricV30", "3.0"),
+        ("cvssMetricV2", "2.0"),
+    ):
         entries = metrics.get(key) or []
         if entries:
             data = entries[0].get("cvssData") or {}
@@ -70,13 +80,19 @@ def _extract_cvss(cve: dict) -> tuple[str | None, float | None, str | None]:
             return version, score if isinstance(score, (int, float)) else None, severity
     return None, None, None
 
+
 def _severity(value: str | None) -> Severity:
     return {
-        "LOW": Severity.LOW, "MEDIUM": Severity.MEDIUM,
-        "HIGH": Severity.HIGH, "CRITICAL": Severity.CRITICAL,
+        "LOW": Severity.LOW,
+        "MEDIUM": Severity.MEDIUM,
+        "HIGH": Severity.HIGH,
+        "CRITICAL": Severity.CRITICAL,
     }.get((value or "").upper(), Severity.LOW)
 
-def collect_nvd_cve(session: Session, cve_id: str, record: dict | None = None) -> NvdCollectionResult:
+
+def collect_nvd_cve(
+    session: Session, cve_id: str, record: dict | None = None
+) -> NvdCollectionResult:
     """Fetch one CVE from NVD and store its original JSON as source evidence."""
     if not CVE_PATTERN.fullmatch(cve_id):
         raise NvdApiError("A valid CVE identifier is required.")
@@ -84,20 +100,29 @@ def collect_nvd_cve(session: Session, cve_id: str, record: dict | None = None) -
     entries = payload.get("vulnerabilities")
     if not isinstance(entries, list):
         raise NvdApiError("NVD response has no vulnerabilities list.")
-    matching = next((item.get("cve") for item in entries
-                     if isinstance(item, dict) and isinstance(item.get("cve"), dict)
-                     and item["cve"].get("id") == cve_id), None)
+    matching = next(
+        (
+            item.get("cve")
+            for item in entries
+            if isinstance(item, dict)
+            and isinstance(item.get("cve"), dict)
+            and item["cve"].get("id") == cve_id
+        ),
+        None,
+    )
     if matching is None:
         raise NvdApiError(f"NVD has no record for {cve_id}.")
     descriptions = matching.get("descriptions") or []
-    description = next((item.get("value", "") for item in descriptions
-                        if item.get("lang") == "en"), "No English description provided.")
+    description = next(
+        (item.get("value", "") for item in descriptions if item.get("lang") == "en"),
+        "No English description provided.",
+    )
     version, score, cvss_severity = _extract_cvss(matching)
     evidence = json.dumps(matching, ensure_ascii=False, sort_keys=True)
 
-    source = session.scalar(select(Source).where(
-        Source.source_identifier == NVD_SOURCE_IDENTIFIER
-    ))
+    source = session.scalar(
+        select(Source).where(Source.source_identifier == NVD_SOURCE_IDENTIFIER)
+    )
     if source is None:
         source = Source(
             name="NIST National Vulnerability Database",
@@ -112,9 +137,9 @@ def collect_nvd_cve(session: Session, cve_id: str, record: dict | None = None) -
             session.commit()
         except IntegrityError:
             session.rollback()
-            source = session.scalar(select(Source).where(
-                Source.source_identifier == NVD_SOURCE_IDENTIFIER
-            ))
+            source = session.scalar(
+                select(Source).where(Source.source_identifier == NVD_SOURCE_IDENTIFIER)
+            )
             if source is None:
                 raise
         else:
@@ -130,14 +155,23 @@ def collect_nvd_cve(session: Session, cve_id: str, record: dict | None = None) -
         threat_type="VULNERABILITY_NVD",
         severity=_severity(cvss_severity),
     )
-    inserted, duplicates, updated = ingest_intelligence_batch(session, source, [request])
+    inserted, duplicates, updated = ingest_intelligence_batch(
+        session, source, [request]
+    )
     collected_at = datetime.now(timezone.utc)
     source.last_collected_at = collected_at
     session.add(source)
     session.commit()
     return NvdCollectionResult(
-        source_id=source.id, cve_id=cve_id, description=description,
-        cvss_version=version, cvss_score=score, cvss_severity=cvss_severity,
-        records_inserted=inserted, records_duplicated=duplicates, records_updated=updated,
-        collected_at=collected_at, source_url=f"{NVD_API_URL}?cveId={cve_id}",
+        source_id=source.id,
+        cve_id=cve_id,
+        description=description,
+        cvss_version=version,
+        cvss_score=score,
+        cvss_severity=cvss_severity,
+        records_inserted=inserted,
+        records_duplicated=duplicates,
+        records_updated=updated,
+        collected_at=collected_at,
+        source_url=f"{NVD_API_URL}?cveId={cve_id}",
     )

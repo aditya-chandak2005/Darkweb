@@ -2,7 +2,11 @@ from logging.config import fileConfig
 
 from alembic import context
 
-from backend.app.database.connection import Base, create_database_engine, get_database_url
+from backend.app.database.connection import (
+    Base,
+    create_database_engine,
+    get_database_url,
+)
 import backend.app.models  # noqa: F401  # Register every model with Base.metadata.
 
 # this is the Alembic Config object, which provides

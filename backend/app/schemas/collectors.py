@@ -1,4 +1,5 @@
 """Schemas for authorized feed collection operations."""
+
 from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict

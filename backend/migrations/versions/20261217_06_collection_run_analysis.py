@@ -17,11 +17,21 @@ depends_on = None
 def upgrade() -> None:
     op.add_column(
         "collection_runs",
-        sa.Column("records_analyzed", sa.Integer(), nullable=False, server_default=sa.text("0"))
+        sa.Column(
+            "records_analyzed",
+            sa.Integer(),
+            nullable=False,
+            server_default=sa.text("0"),
+        ),
     )
     op.add_column(
         "collection_runs",
-        sa.Column("records_analysis_failed", sa.Integer(), nullable=False, server_default=sa.text("0"))
+        sa.Column(
+            "records_analysis_failed",
+            sa.Integer(),
+            nullable=False,
+            server_default=sa.text("0"),
+        ),
     )
 
 

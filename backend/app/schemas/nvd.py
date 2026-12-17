@@ -1,4 +1,5 @@
 """Request and response schemas for NVD CVE enrichment and synchronization."""
+
 from datetime import datetime
 from pydantic import BaseModel, Field
 

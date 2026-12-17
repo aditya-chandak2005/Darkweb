@@ -1,4 +1,5 @@
 """API endpoints for authorized public intelligence collectors."""
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
@@ -24,10 +25,12 @@ def run_cisa_kev_collection(db: Session = Depends(get_db)):
 def cisa_kev_status(db: Session = Depends(get_db)):
     source = db.scalar(
         select(Source).where(
-            Source.source_identifier ==
-            "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"
+            Source.source_identifier
+            == "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"
         )
     )
     if source is None:
-        raise HTTPException(status_code=404, detail="CISA KEV collector has not run yet.")
+        raise HTTPException(
+            status_code=404, detail="CISA KEV collector has not run yet."
+        )
     return source

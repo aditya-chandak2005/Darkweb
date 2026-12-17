@@ -1,4 +1,5 @@
 """Endpoints for deterministic IOC extraction and entity linking."""
+
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 

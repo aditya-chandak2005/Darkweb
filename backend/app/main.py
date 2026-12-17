@@ -1,4 +1,4 @@
-﻿from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -15,7 +15,14 @@ from backend.app.api.routes import router as cti_router
 from backend.app.core.config import settings
 from backend.app.core.auth import RateLimitMiddleware
 from backend.app.database.connection import engine
-from backend.app.models import Alert, CollectionRun, Entity, Intelligence, Source, Threat  # noqa: F401
+from backend.app.models import (
+    Alert,
+    CollectionRun,
+    Entity,
+    Intelligence,
+    Source,
+    Threat,
+)  # noqa: F401
 from backend.app.services.automation import start_scheduler, stop_scheduler
 
 
@@ -77,7 +84,9 @@ def health():
         with engine.connect() as connection:
             connection.execute(text("SELECT 1"))
     except SQLAlchemyError as exc:
-        raise HTTPException(status_code=503, detail="Database connectivity check failed") from exc
+        raise HTTPException(
+            status_code=503, detail="Database connectivity check failed"
+        ) from exc
 
     return {
         "status": "healthy",

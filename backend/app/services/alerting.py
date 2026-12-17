@@ -1,4 +1,5 @@
 """IOC-based automated alert generation from intelligence entities."""
+
 from __future__ import annotations
 
 from datetime import datetime, timezone
@@ -14,79 +15,306 @@ from backend.app.models.enums import AlertStatus, Severity, EntityType
 # IOC pattern matching for threat categorization
 
 # Known malicious IP ranges - Tor, VPN, bulletproof hosting
-BLIND_DUCK_TOR_IPS = {"185.220.101.", "207.210.36.", "144.208.", "23.129.64.", "23.129.65.", "23.129.66."}
+BLIND_DUCK_TOR_IPS = {
+    "185.220.101.",
+    "207.210.36.",
+    "144.208.",
+    "23.129.64.",
+    "23.129.65.",
+    "23.129.66.",
+}
 
 # Bulletproof hosting / Anonymous proxy networks
 BULLETPROOF_IP_PREFIXES = {
-    "185.", "188.", "192.241.", "192.247.", "192.250.", "192.251.", "192.252.", "192.253.", "192.254.",
-    "193.", "195.", "199.", "23.", "45.", "91.", "95.", "104.", "107.", "128.", "129.",
-    "176.", "186.", "187.", "188.", "189.", "190.", "191.", "192.241.", "192.242.",
-    "23.129.", "23.130.", "23.131.", "45.1.", "45.11.", "45.132.", "45.144.", "45.145.",
-    "45.146.", "91.189.", "91.195.", "91.197.", "94.", "104.131.", "104.132.",
+    "185.",
+    "188.",
+    "192.241.",
+    "192.247.",
+    "192.250.",
+    "192.251.",
+    "192.252.",
+    "192.253.",
+    "192.254.",
+    "193.",
+    "195.",
+    "199.",
+    "23.",
+    "45.",
+    "91.",
+    "95.",
+    "104.",
+    "107.",
+    "128.",
+    "129.",
+    "176.",
+    "186.",
+    "187.",
+    "188.",
+    "189.",
+    "190.",
+    "191.",
+    "192.241.",
+    "192.242.",
+    "23.129.",
+    "23.130.",
+    "23.131.",
+    "45.1.",
+    "45.11.",
+    "45.132.",
+    "45.144.",
+    "45.145.",
+    "45.146.",
+    "91.189.",
+    "91.195.",
+    "91.197.",
+    "94.",
+    "104.131.",
+    "104.132.",
 }
 
 # Known malicious / suspicious ASN ranges (common threat actor infrastructure)
 SUSPICIOUS_IP_RANGES = {
     # Russian-based suspicious ranges
-    "5.", "78.", "86.", "90.", "91.", "94.", "176.", "185.", "188.", "193.", "194.", "195.", "217.",
+    "5.",
+    "78.",
+    "86.",
+    "90.",
+    "91.",
+    "94.",
+    "176.",
+    "185.",
+    "188.",
+    "193.",
+    "194.",
+    "195.",
+    "217.",
     # Chinese-based suspicious ranges
-    "41.", "42.", "43.", "44.", "45.", "46.", "50.", "51.", "52.", "54.", "55.", "58.", "59.",
-    "60.", "61.", "62.", "63.", "64.", "66.", "67.", "68.", "69.", "70.", "71.", "72.", "73.",
-    "74.", "75.", "76.", "77.", "78.", "79.", "80.", "81.", "82.", "83.", "84.", "85.", "86.",
-    "87.", "88.", "89.", "90.", "91.", "92.", "93.", "94.", "95.",
+    "41.",
+    "42.",
+    "43.",
+    "44.",
+    "45.",
+    "46.",
+    "50.",
+    "51.",
+    "52.",
+    "54.",
+    "55.",
+    "58.",
+    "59.",
+    "60.",
+    "61.",
+    "62.",
+    "63.",
+    "64.",
+    "66.",
+    "67.",
+    "68.",
+    "69.",
+    "70.",
+    "71.",
+    "72.",
+    "73.",
+    "74.",
+    "75.",
+    "76.",
+    "77.",
+    "78.",
+    "79.",
+    "80.",
+    "81.",
+    "82.",
+    "83.",
+    "84.",
+    "85.",
+    "86.",
+    "87.",
+    "88.",
+    "89.",
+    "90.",
+    "91.",
+    "92.",
+    "93.",
+    "94.",
+    "95.",
 }
 
 # Private / safe IP ranges that should never be flagged as suspicious
 # These are excluded from suspicious detection regardless of other factors
 PRIVATE_IP_RANGES = {
-    "10.",      # RFC 1918 Class A private
-    "172.16.", "172.17.", "172.18.", "172.19.", "172.20.", "172.21.", "172.22.", "172.23.",
-    "172.24.", "172.25.", "172.26.", "172.27.", "172.28.", "172.29.", "172.30.", "172.31.",
-    "192.168.", # RFC 1918 Class C private
-    "127.",     # Loopback
-    "169.254.", # Link-local
-    "224.", "225.", "226.", "227.", "228.", "229.", "230.", "231.", "232.", "233.", "234.", "235.", "236.", "237.", "238.", "239.",
-    "240.", "241.", "242.", "243.", "244.", "245.", "246.", "247.", "248.", "249.", "250.", "251.", "252.", "253.", "254.", "255.",
+    "10.",  # RFC 1918 Class A private
+    "172.16.",
+    "172.17.",
+    "172.18.",
+    "172.19.",
+    "172.20.",
+    "172.21.",
+    "172.22.",
+    "172.23.",
+    "172.24.",
+    "172.25.",
+    "172.26.",
+    "172.27.",
+    "172.28.",
+    "172.29.",
+    "172.30.",
+    "172.31.",
+    "192.168.",  # RFC 1918 Class C private
+    "127.",  # Loopback
+    "169.254.",  # Link-local
+    "224.",
+    "225.",
+    "226.",
+    "227.",
+    "228.",
+    "229.",
+    "230.",
+    "231.",
+    "232.",
+    "233.",
+    "234.",
+    "235.",
+    "236.",
+    "237.",
+    "238.",
+    "239.",
+    "240.",
+    "241.",
+    "242.",
+    "243.",
+    "244.",
+    "245.",
+    "246.",
+    "247.",
+    "248.",
+    "249.",
+    "250.",
+    "251.",
+    "252.",
+    "253.",
+    "254.",
+    "255.",
 }
 
 # Suspicious TLDs - known for malicious hosting, free domains, or dark web
 SUSPICIOUS_TLDS: Set[str] = {
     # Country code TLDs known for cybercrime
-    ".ru", ".cn", ".tk", ".ga", ".ml", ".cf", ".gq", ".ru.com",
+    ".ru",
+    ".cn",
+    ".tk",
+    ".ga",
+    ".ml",
+    ".cf",
+    ".gq",
+    ".ru.com",
     # Dark web
-    ".onion", ".bazar", ".coin", ".zip",
+    ".onion",
+    ".bazar",
+    ".coin",
+    ".zip",
     # Free / bulletproof domain providers
-    ".xyz", ".top", ".win", ".loan", ".host", ".download",
+    ".xyz",
+    ".top",
+    ".win",
+    ".loan",
+    ".host",
+    ".download",
     # Recently abused new gTLDs
-    ".work", ".click", ".link", ".pw", ".site", ".space",
+    ".work",
+    ".click",
+    ".link",
+    ".pw",
+    ".site",
+    ".space",
     # Cryptocurrency domains
-    ".crypto", ".dao", ".wallet",
+    ".crypto",
+    ".dao",
+    ".wallet",
 }
 
 # Known TOR exit nodes (expanded beyond BlindDuck)
 TOR_EXIT_NODE_PREFIXES = {
-    "185.220.101.", "185.220.102.", "185.220.103.", "185.220.104.", "185.220.105.",
-    "192.241.", "192.242.", "192.247.", "193.176.", "207.210.36.", "207.210.37.",
-    "144.208.", "144.209.", "216.197.", "23.129.64.", "23.129.65.", "23.129.66.",
-    "23.129.67.", "23.129.68.", "23.129.69.", "23.129.70.",
+    "185.220.101.",
+    "185.220.102.",
+    "185.220.103.",
+    "185.220.104.",
+    "185.220.105.",
+    "192.241.",
+    "192.242.",
+    "192.247.",
+    "193.176.",
+    "207.210.36.",
+    "207.210.37.",
+    "144.208.",
+    "144.209.",
+    "216.197.",
+    "23.129.64.",
+    "23.129.65.",
+    "23.129.66.",
+    "23.129.67.",
+    "23.129.68.",
+    "23.129.69.",
+    "23.129.70.",
 }
 
 # Known VPN service IP ranges (for higher-risk flagging)
 VPN_IP_PREFIXES = {
-    "103.", "104.", "107.", "108.", "151.", "192.241.", "192.242.", "192.243.",
-    "192.244.", "192.245.", "192.246.", "192.247.", "192.248.", "192.249.",
-    "192.250.", "192.251.", "192.252.", "192.253.", "192.254.",
+    "103.",
+    "104.",
+    "107.",
+    "108.",
+    "151.",
+    "192.241.",
+    "192.242.",
+    "192.243.",
+    "192.244.",
+    "192.245.",
+    "192.246.",
+    "192.247.",
+    "192.248.",
+    "192.249.",
+    "192.250.",
+    "192.251.",
+    "192.252.",
+    "192.253.",
+    "192.254.",
 }
 
 # Known cryptocurrency wallet addresses (Bitcoin, Monero, Ethereum patterns)
 # These are commonly seen in crypto theft reports
 SUSPICIOUS_CRYPTO_PATTERNS = {
     # Bitcoin addresses (P2PKH and P2SH starting with 1, 3, bc1)
-    "1", "3", "bc1", "bc1q", "bc1p",
+    "1",
+    "3",
+    "bc1",
+    "bc1q",
+    "bc1p",
     # Monero (xmr)
-    "4Ad", "4Aa", "4As", "4A5", "4A6", "4A7", "4A8", "4A9",
+    "4Ad",
+    "4Aa",
+    "4As",
+    "4A5",
+    "4A6",
+    "4A7",
+    "4A8",
+    "4A9",
     # Ethereum (starts with 0x)
-    "0x0", "0x1", "0x2", "0x3", "0x4", "0x5", "0x6", "0x7", "0x8", "0x9", "0xa", "0xb", "0xc", "0xd", "0xe", "0xf",
+    "0x0",
+    "0x1",
+    "0x2",
+    "0x3",
+    "0x4",
+    "0x5",
+    "0x6",
+    "0x7",
+    "0x8",
+    "0x9",
+    "0xa",
+    "0xb",
+    "0xc",
+    "0xd",
+    "0xe",
+    "0xf",
 }
 
 # Known Exchange wallet addresses (high-value targets for theft)
@@ -102,20 +330,23 @@ def _is_crypto_wallet(value: str) -> bool:
         return False
 
     import re
+
     # Bitcoin addresses (Base58 or Bech32) - keep original case for Base58
     if value.startswith(("1", "3", "bc1")):
         if value.startswith("bc1"):
             # Bech32 SegWit address - lowercase
             if value != value.lower():
                 return False
-            return bool(re.match(r'^bc1[qpzry9x8gf2tvdw0s3jn54khce6mua7l]{39,59}$', value))
+            return bool(
+                re.match(r"^bc1[qpzry9x8gf2tvdw0s3jn54khce6mua7l]{39,59}$", value)
+            )
         else:
             # Base58 P2PKH or P2SH - mixed case
-            return bool(re.match(r'^[13][a-km-zA-HJ-NP-Z1-9]{25,34}$', value))
+            return bool(re.match(r"^[13][a-km-zA-HJ-NP-Z1-9]{25,34}$", value))
 
     # Ethereum addresses - case insensitive
     if value.lower().startswith("0x"):
-        return bool(re.match(r'^0x[0-9a-fA-F]{40}$', value))
+        return bool(re.match(r"^0x[0-9a-fA-F]{40}$", value))
 
     return False
 
@@ -239,7 +470,9 @@ def _determine_threat_category(entity: Entity) -> str:
     return category_map.get(entity.entity_type, "Observed IOC")
 
 
-def _compute_derived_severity(entity: Entity, base_risk: int = 50, confidence: int = 75) -> tuple[Severity, int]:
+def _compute_derived_severity(
+    entity: Entity, base_risk: int = 50, confidence: int = 75
+) -> tuple[Severity, int]:
     """Compute severity score based on entity characteristics."""
     risk_boost = 0
 
@@ -284,11 +517,15 @@ def check_intelligence_for_iocs(
         return None
 
     # Get entities linked to this intelligence
-    entities = db.execute(
-        select(Entity)
-        .join(Intelligence.entities)
-        .where(Intelligence.id == intelligence_id)
-    ).scalars().all()
+    entities = (
+        db.execute(
+            select(Entity)
+            .join(Intelligence.entities)
+            .where(Intelligence.id == intelligence_id)
+        )
+        .scalars()
+        .all()
+    )
 
     if not entities:
         return None
@@ -314,15 +551,17 @@ def check_intelligence_for_iocs(
     # Generate alert for suspicious IOCs
     total_entities = len(entities)
     suspicious_count = len(suspicious_entities)
-    avg_confidence = sum(e.confidence or 50 for e in suspicious_entities) / suspicious_count if suspicious_entities else 50
+    avg_confidence = (
+        sum(e.confidence or 50 for e in suspicious_entities) / suspicious_count
+        if suspicious_entities
+        else 50
+    )
 
     # Calculate risk based on IOC count and characteristics
     ioc_risk = min(100, 50 + (suspicious_count * 10))
 
     severity, risk_score = _compute_derived_severity(
-        suspicious_entities[0],
-        base_risk=ioc_risk,
-        confidence=int(avg_confidence)
+        suspicious_entities[0], base_risk=ioc_risk, confidence=int(avg_confidence)
     )
 
     # Check threshold
@@ -364,7 +603,7 @@ def check_intelligence_for_iocs(
         threat_id=threat_id,
         title=f"Suspicious IOC Detected: {entity_types}",
         description=f"Found {suspicious_count} suspicious indicator(s) from intelligence record. "
-                   f"Entity types: {entity_types}. Risk score: {risk_score}",
+        f"Entity types: {entity_types}. Risk score: {risk_score}",
         severity=severity.value,
         risk_score=risk_score,
         status=AlertStatus.NEW.value,
@@ -440,11 +679,15 @@ def auto_generate_alerts_from_entities(
         return None
 
     # Get all entities for this intelligence
-    entities = db.execute(
-        select(Entity)
-        .join(Intelligence.entities)
-        .where(Intelligence.id == intelligence_id)
-    ).scalars().all()
+    entities = (
+        db.execute(
+            select(Entity)
+            .join(Intelligence.entities)
+            .where(Intelligence.id == intelligence_id)
+        )
+        .scalars()
+        .all()
+    )
 
     if not entities:
         return None
@@ -456,7 +699,9 @@ def auto_generate_alerts_from_entities(
         return None
 
     # Calculate aggregate risk
-    avg_confidence = sum(e.confidence or 50 for e in high_confidence_entities) / len(high_confidence_entities)
+    avg_confidence = sum(e.confidence or 50 for e in high_confidence_entities) / len(
+        high_confidence_entities
+    )
     base_risk = min(100, int(avg_confidence))
 
     # Check if threat already exists
@@ -516,7 +761,7 @@ def auto_generate_alerts_from_entities(
         threat_id=threat_id,
         title=title,
         description=f"Detected {len(high_confidence_entities)} high-confidence indicators requiring attention. "
-                   f"Threat category: {', '.join(sorted(unique_types))}",
+        f"Threat category: {', '.join(sorted(unique_types))}",
         severity=severity.value,
         risk_score=adjusted_risk,
         status=AlertStatus.NEW.value,

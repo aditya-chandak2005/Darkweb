@@ -1,4 +1,4 @@
-﻿"""Endpoints for threat assessment and alert management.
+"""Endpoints for threat assessment and alert management.
 
 API v1 provides endpoints for:
 - Threat scoring and assessment
@@ -70,7 +70,9 @@ def score_batch_and_generate_alerts(
 @router.get("/", response_model=list[AlertRead])
 def list_alerts(
     status: Optional[str] = Query(default=None, description="Filter by alert status"),
-    severity: Optional[str] = Query(default=None, description="Filter by severity level"),
+    severity: Optional[str] = Query(
+        default=None, description="Filter by severity level"
+    ),
     limit: int = Query(default=50, ge=1, le=200),
     db: Session = Depends(get_db),
 ):
@@ -97,7 +99,11 @@ def list_alerts(
 @router.get("/stats", response_model=dict)
 def get_alert_statistics(db: Session = Depends(get_db)):
     """Return aggregate statistics on alerts by status and severity."""
-    stats = db.execute(select(Alert.status, Alert.severity, func.count()).group_by(Alert.status, Alert.severity)).all()
+    stats = db.execute(
+        select(Alert.status, Alert.severity, func.count()).group_by(
+            Alert.status, Alert.severity
+        )
+    ).all()
 
     result = {
         "by_status": {},
@@ -105,8 +111,10 @@ def get_alert_statistics(db: Session = Depends(get_db)):
         "total": 0,
     }
 
-    for status, severity, count in stats:
-        result["by_status"][status] = result["by_status"].get(status, 0) + count
+    for stat_status, severity, count in stats:
+        result["by_status"][stat_status] = (
+            result["by_status"].get(stat_status, 0) + count
+        )
         result["by_severity"][severity] = result["by_severity"].get(severity, 0) + count
         result["total"] += count
 
@@ -183,7 +191,7 @@ def scan_intelligence_for_iocs(
         raise HTTPException(
             status_code=404,
             detail=f"No IOC-based alert generated for intelligence {intelligence_id} "
-                   f"(risk below threshold or no suspicious IOCs found)"
+            f"(risk below threshold or no suspicious IOCs found)",
         )
     return alert
 
@@ -199,12 +207,15 @@ def scan_and_generate_ioc_alerts(
     This endpoint scans recently analyzed intelligence records for suspicious
     IOCs and generates alerts for any that exceed the risk threshold.
     """
-    return generate_alerts_from_analyzed_records(db, limit=limit, risk_threshold=risk_threshold)
+    return generate_alerts_from_analyzed_records(
+        db, limit=limit, risk_threshold=risk_threshold
+    )
 
 
 # =============================================================================
 # Notification Endpoints (Requires API Key Authentication)
 # =============================================================================
+
 
 @router.get("/notifications/config", dependencies=[Depends(require_api_key())])
 def get_notification_config():
@@ -224,19 +235,25 @@ def get_notification_config():
             "email": config.smtp_configured,
             "slack": config.slack_configured,
             "webhook": config.webhook_configured,
-        }
+        },
     }
 
 
-@router.post("/{alert_id}/notify", response_model=dict, dependencies=[Depends(require_api_key())])
+@router.post(
+    "/{alert_id}/notify", response_model=dict, dependencies=[Depends(require_api_key())]
+)
 async def notify_alert(
     alert_id: int,
     channels: list[str] = Query(
         default=["email"],
-        description="Notification channels: 'email', 'slack', 'webhook'"
+        description="Notification channels: 'email', 'slack', 'webhook'",
     ),
-    recipients: Optional[list[str]] = Query(default=None, description="Email recipients"),
-    slack_channel: Optional[str] = Query(default=None, description="Slack channel override"),
+    recipients: Optional[list[str]] = Query(
+        default=None, description="Email recipients"
+    ),
+    slack_channel: Optional[str] = Query(
+        default=None, description="Slack channel override"
+    ),
     db: Session = Depends(get_db),
 ):
     """Send notification for an alert via configured channels.
@@ -259,7 +276,10 @@ async def notify_alert(
         raise HTTPException(status_code=404, detail=f"Alert {alert_id} not found")
 
     if alert.status == AlertStatus.RESOLVED.value:
-        raise HTTPException(status_code=400, detail=f"Alert {alert_id} is already resolved (status: {alert.status})")
+        raise HTTPException(
+            status_code=400,
+            detail=f"Alert {alert_id} is already resolved (status: {alert.status})",
+        )
 
     results = await _notify_alert(
         alert,

@@ -1,4 +1,4 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 from datetime import datetime
 from typing import Optional
@@ -29,11 +29,21 @@ class ThreatScoreFactors(BaseModel):
 
     model_config = ConfigDict(str_strip_whitespace=True)
 
-    base_risk: int = Field(ge=0, le=100, description="Base risk level from intelligence source")
-    confidence_factor: int = Field(ge=0, le=100, description="Confidence in threat assessment")
-    severity_boost: int = Field(default=0, ge=0, description="Additional risk multiplier for severity")
-    sector_vulnerability: int = Field(default=0, ge=0, le=50, description="Vulnerability factor for target sector")
-    temporal_degradation: float = Field(default=1.0, ge=0.0, description="Risk decay over time (0.0-1.0)")
+    base_risk: int = Field(
+        ge=0, le=100, description="Base risk level from intelligence source"
+    )
+    confidence_factor: int = Field(
+        ge=0, le=100, description="Confidence in threat assessment"
+    )
+    severity_boost: int = Field(
+        default=0, ge=0, description="Additional risk multiplier for severity"
+    )
+    sector_vulnerability: int = Field(
+        default=0, ge=0, le=50, description="Vulnerability factor for target sector"
+    )
+    temporal_degradation: float = Field(
+        default=1.0, ge=0.0, description="Risk decay over time (0.0-1.0)"
+    )
 
 
 __all__ = ["ThreatRead", "ThreatScoreFactors"]

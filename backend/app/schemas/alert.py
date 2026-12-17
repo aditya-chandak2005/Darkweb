@@ -1,4 +1,4 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 from datetime import datetime
 from typing import Literal, Optional
@@ -67,7 +67,9 @@ class NotificationRequest(BaseModel):
     def validate_channel_requirements(self) -> "NotificationRequest":
         """Email channel requires at least one recipient."""
         if "email" in self.channels and not self.recipients:
-            raise ValueError("recipients are required when the 'email' channel is selected")
+            raise ValueError(
+                "recipients are required when the 'email' channel is selected"
+            )
         return self
 
 
