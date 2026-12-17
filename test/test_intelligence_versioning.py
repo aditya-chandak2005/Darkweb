@@ -1,8 +1,9 @@
 """Tests for intelligence versioning endpoints and version history functionality."""
+
 from __future__ import annotations
 
 import pytest
-from sqlalchemy import create_engine, select
+from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 

@@ -1,4 +1,5 @@
 """API response schemas for explainable intelligence analysis."""
+
 from datetime import datetime
 from pydantic import BaseModel
 

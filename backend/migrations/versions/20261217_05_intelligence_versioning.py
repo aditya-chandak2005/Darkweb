@@ -32,12 +32,16 @@ def upgrade() -> None:
 
         if "uq_intelligence_source_external_id" in constraint_names:
             with op.batch_alter_table("intelligence") as batch_op:
-                batch_op.drop_constraint("uq_intelligence_source_external_id", type_="unique")
+                batch_op.drop_constraint(
+                    "uq_intelligence_source_external_id", type_="unique"
+                )
 
         # Add version column (default 1 for existing records)
         with op.batch_alter_table("intelligence") as batch_op:
             batch_op.add_column(
-                sa.Column("version", sa.Integer(), nullable=False, server_default=sa.text("1"))
+                sa.Column(
+                    "version", sa.Integer(), nullable=False, server_default=sa.text("1")
+                )
             )
 
         # Add previous_version_id column with self-referential FK
@@ -48,15 +52,18 @@ def upgrade() -> None:
             batch_op.create_foreign_key(
                 "fk_intelligence_previous_version",
                 "intelligence",
-                ["previous_version_id"], ["id"],
-                ondelete="SET NULL"
+                ["previous_version_id"],
+                ["id"],
+                ondelete="SET NULL",
             )
 
         # Add index for version queries (only if it doesn't exist)
         indexes = insp.get_indexes("intelligence")
         if not any(idx["name"] == "ix_intelligence_version" for idx in indexes):
             with op.batch_alter_table("intelligence") as batch_op:
-                batch_op.create_index("ix_intelligence_version", ["version"], unique=False)
+                batch_op.create_index(
+                    "ix_intelligence_version", ["version"], unique=False
+                )
 
         # Re-enable foreign key checks
         op.execute("PRAGMA foreign_keys=ON")
@@ -70,13 +77,14 @@ def upgrade() -> None:
 
             if "uq_intelligence_source_external_id" in constraint_names:
                 batch_op.drop_constraint(
-                    "uq_intelligence_source_external_id",
-                    type_="unique"
+                    "uq_intelligence_source_external_id", type_="unique"
                 )
 
             # Add version column (default 1 for existing records)
             batch_op.add_column(
-                sa.Column("version", sa.Integer(), nullable=False, server_default=sa.text("1"))
+                sa.Column(
+                    "version", sa.Integer(), nullable=False, server_default=sa.text("1")
+                )
             )
 
             # Add previous_version_id column with self-referential FK
@@ -86,14 +94,17 @@ def upgrade() -> None:
             batch_op.create_foreign_key(
                 "fk_intelligence_previous_version",
                 "intelligence",
-                ["previous_version_id"], ["id"],
-                ondelete="SET NULL"
+                ["previous_version_id"],
+                ["id"],
+                ondelete="SET NULL",
             )
 
             # Add index for version queries (only if it doesn't exist)
             indexes = insp.get_indexes("intelligence")
             if not any(idx["name"] == "ix_intelligence_version" for idx in indexes):
-                batch_op.create_index("ix_intelligence_version", ["version"], unique=False)
+                batch_op.create_index(
+                    "ix_intelligence_version", ["version"], unique=False
+                )
 
 
 def downgrade() -> None:
@@ -112,15 +123,16 @@ def downgrade() -> None:
 
         # Remove foreign key and columns
         with op.batch_alter_table("intelligence") as batch_op:
-            batch_op.drop_constraint("fk_intelligence_previous_version", type_="foreignkey")
+            batch_op.drop_constraint(
+                "fk_intelligence_previous_version", type_="foreignkey"
+            )
             batch_op.drop_column("intelligence", "previous_version_id")
             batch_op.drop_column("intelligence", "version")
 
         # Re-add the unique constraint
         with op.batch_alter_table("intelligence") as batch_op:
             batch_op.create_unique_constraint(
-                "uq_intelligence_source_external_id",
-                ["source_id", "external_id"]
+                "uq_intelligence_source_external_id", ["source_id", "external_id"]
             )
 
         # Re-enable foreign key checks
@@ -135,12 +147,13 @@ def downgrade() -> None:
                 batch_op.drop_index("ix_intelligence_version")
 
             # Remove foreign key and columns
-            batch_op.drop_constraint("fk_intelligence_previous_version", type_="foreignkey")
+            batch_op.drop_constraint(
+                "fk_intelligence_previous_version", type_="foreignkey"
+            )
             batch_op.drop_column("intelligence", "previous_version_id")
             batch_op.drop_column("intelligence", "version")
 
             # Re-add the unique constraint
             batch_op.create_unique_constraint(
-                "uq_intelligence_source_external_id",
-                ["source_id", "external_id"]
+                "uq_intelligence_source_external_id", ["source_id", "external_id"]
             )

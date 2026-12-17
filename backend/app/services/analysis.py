@@ -1,4 +1,5 @@
 """Explainable IOC extraction and entity linking for stored intelligence."""
+
 from __future__ import annotations
 
 import ipaddress
@@ -60,10 +61,18 @@ TLD_PATTERN = (
 URL_RE = re.compile(r"(?i)\bhttps?://[^\s<>\"']+")
 EMAIL_RE = re.compile(r"(?i)\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b")
 IP_RE = re.compile(r"(?<![\w.])(?:\d{1,3}\.){3}\d{1,3}(?![\w.])")
-IPV6_RE = re.compile(r"(?<![:\w])(?:[0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}(?![:\w])|(?<![:\w])(?:[0-9a-fA-F]{1,4}:){1,7}:(?![:\w])|(?<![:\w])(?:[0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}(?![:\w])|(?<![:\w])(?:[0-9a-fA-F]{1,4}:){1,5}(?::[0-9a-fA-F]{1,4}){1,2}(?![:\w])|(?<![:\w])(?:[0-9a-fA-F]{1,4}:){1,4}(?::[0-9a-fA-F]{1,4}){1,3}(?![:\w])|(?<![:\w])(?:[0-9a-fA-F]{1,4}:){1,3}(?::[0-9a-fA-F]{1,4}){1,4}(?![:\w])|(?<![:\w])(?:[0-9a-fA-F]{1,4}:){1,2}(?::[0-9a-fA-F]{1,4}){1,5}(?![:\w])|(?<![:\w])[0-9a-fA-F]{1,4}:(?:(?::[0-9a-fA-F]{1,4}){1,6})(?![:\w])|(?<![:\w])::(?:(?::[0-9a-fA-F]{1,4}){1,7}|:)(?![:\w])|(?<![:\w])fe80:(?::[0-9a-fA-F]{0,4}){0,4}%[0-9a-zA-Z]{1,}(?![:\w])|(?<![:\w])::ffff:(?:(?:25[0-5]|(?:2[0-4]|1?\d?)\d)(?:\.(?:25[0-5]|(?:2[0-4]|1?\d?)\d)){3})(?![:\w])|(?<![:\w])(?:[0-9a-fA-F]{1,4}:){1,4}:(?:(?:25[0-5]|(?:2[0-4]|1?\d?)\d)(?:\.(?:25[0-5]|(?:2[0-4]|1?\d?)\d)){3})(?![:\w])")
-CIDR_RE = re.compile(r"(?<![\w.])(?:\d{1,3}\.){3}\d{1,3}/\d{1,2}(?![\w.])|(?<![:\w])(?:[0-9a-fA-F]{1,4}:){1,7}[0-9a-fA-F]{1,4}/\d{1,3}(?![:\w])")
-DOMAIN_RE = re.compile(rf"(?i)(?<![@\w-])(?:[a-z0-9](?:[a-z0-9-]{{0,61}}[a-z0-9])?\.)+{TLD_PATTERN}(?![\w-])")
-BTC_RE = re.compile(r"\b(?:bc1[ac-hj-np-z02-9]{11,71}|[13][a-km-zA-HJ-NP-Z1-9]{25,34})\b")
+IPV6_RE = re.compile(
+    r"(?<![:\w])(?:[0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}(?![:\w])|(?<![:\w])(?:[0-9a-fA-F]{1,4}:){1,7}:(?![:\w])|(?<![:\w])(?:[0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}(?![:\w])|(?<![:\w])(?:[0-9a-fA-F]{1,4}:){1,5}(?::[0-9a-fA-F]{1,4}){1,2}(?![:\w])|(?<![:\w])(?:[0-9a-fA-F]{1,4}:){1,4}(?::[0-9a-fA-F]{1,4}){1,3}(?![:\w])|(?<![:\w])(?:[0-9a-fA-F]{1,4}:){1,3}(?::[0-9a-fA-F]{1,4}){1,4}(?![:\w])|(?<![:\w])(?:[0-9a-fA-F]{1,4}:){1,2}(?::[0-9a-fA-F]{1,4}){1,5}(?![:\w])|(?<![:\w])[0-9a-fA-F]{1,4}:(?:(?::[0-9a-fA-F]{1,4}){1,6})(?![:\w])|(?<![:\w])::(?:(?::[0-9a-fA-F]{1,4}){1,7}|:)(?![:\w])|(?<![:\w])fe80:(?::[0-9a-fA-F]{0,4}){0,4}%[0-9a-zA-Z]{1,}(?![:\w])|(?<![:\w])::ffff:(?:(?:25[0-5]|(?:2[0-4]|1?\d?)\d)(?:\.(?:25[0-5]|(?:2[0-4]|1?\d?)\d)){3})(?![:\w])|(?<![:\w])(?:[0-9a-fA-F]{1,4}:){1,4}:(?:(?:25[0-5]|(?:2[0-4]|1?\d?)\d)(?:\.(?:25[0-5]|(?:2[0-4]|1?\d?)\d)){3})(?![:\w])"
+)
+CIDR_RE = re.compile(
+    r"(?<![\w.])(?:\d{1,3}\.){3}\d{1,3}/\d{1,2}(?![\w.])|(?<![:\w])(?:[0-9a-fA-F]{1,4}:){1,7}[0-9a-fA-F]{1,4}/\d{1,3}(?![:\w])"
+)
+DOMAIN_RE = re.compile(
+    rf"(?i)(?<![@\w-])(?:[a-z0-9](?:[a-z0-9-]{{0,61}}[a-z0-9])?\.)+{TLD_PATTERN}(?![\w-])"
+)
+BTC_RE = re.compile(
+    r"\b(?:bc1[ac-hj-np-z02-9]{11,71}|[13][a-km-zA-HJ-NP-Z1-9]{25,34})\b"
+)
 ETH_RE = re.compile(r"\b0x[a-fA-F0-9]{40}\b")
 TRAILING_URL_PUNCTUATION = ".,;:!?)]}"
 
@@ -78,12 +87,15 @@ def extract_indicators(text: str) -> list[dict]:
 
     def add(entity_type: EntityType, value: str, normalized: str, confidence: int = 95):
         key = (entity_type.value, normalized)
-        found.setdefault(key, {
-            "entity_type": entity_type,
-            "entity_value": value,
-            "normalized_value": normalized,
-            "confidence": confidence,
-        })
+        found.setdefault(
+            key,
+            {
+                "entity_type": entity_type,
+                "entity_value": value,
+                "normalized_value": normalized,
+                "confidence": confidence,
+            },
+        )
 
     urls = [_clean_url(match.group(0)) for match in URL_RE.finditer(text)]
     for url in urls:
@@ -154,7 +166,9 @@ def analyze_intelligence(session: Session, intelligence_id: int) -> dict:
         .where(Intelligence.id == intelligence_id)
     )
     if record is None:
-        raise IntelligenceNotFoundError(f"Intelligence record {intelligence_id} was not found.")
+        raise IntelligenceNotFoundError(
+            f"Intelligence record {intelligence_id} was not found."
+        )
 
     record.processing_status = ProcessingStatus.PROCESSING
     session.flush()
@@ -163,10 +177,12 @@ def analyze_intelligence(session: Session, intelligence_id: int) -> dict:
         indicators = extract_indicators(evidence)
         linked = []
         for item in indicators:
-            entity = session.scalar(select(Entity).where(
-                Entity.entity_type == item["entity_type"],
-                Entity.normalized_value == item["normalized_value"],
-            ))
+            entity = session.scalar(
+                select(Entity).where(
+                    Entity.entity_type == item["entity_type"],
+                    Entity.normalized_value == item["normalized_value"],
+                )
+            )
             if entity is None:
                 entity = Entity(
                     entity_type=item["entity_type"],
@@ -178,13 +194,15 @@ def analyze_intelligence(session: Session, intelligence_id: int) -> dict:
                 session.flush()
             if all(existing.id != entity.id for existing in record.entities):
                 record.entities.append(entity)
-            linked.append({
-                "id": entity.id,
-                "entity_type": entity.entity_type.value,
-                "entity_value": entity.entity_value,
-                "normalized_value": entity.normalized_value,
-                "confidence": entity.confidence,
-            })
+            linked.append(
+                {
+                    "id": entity.id,
+                    "entity_type": entity.entity_type.value,
+                    "entity_value": entity.entity_value,
+                    "normalized_value": entity.normalized_value,
+                    "confidence": entity.confidence,
+                }
+            )
 
         record.normalized_content = record.normalized_content or evidence
         record.processing_status = ProcessingStatus.ANALYZED
@@ -224,11 +242,13 @@ def analyze_pending_intelligence(session: Session, limit: int = 50) -> dict:
             succeeded += 1
         except Exception as exc:
             failed += 1
-            results.append({
-                "intelligence_id": record_id,
-                "processing_status": "FAILED",
-                "error": f"{type(exc).__name__}: {str(exc)}"[:500],
-            })
+            results.append(
+                {
+                    "intelligence_id": record_id,
+                    "processing_status": "FAILED",
+                    "error": f"{type(exc).__name__}: {str(exc)}"[:500],
+                }
+            )
             record = session.get(Intelligence, record_id)
             if record is not None:
                 record.processing_status = ProcessingStatus.FAILED
@@ -241,9 +261,7 @@ def analyze_pending_intelligence(session: Session, limit: int = 50) -> dict:
     }
 
 
-def get_intelligence_version_history(
-    session: Session, intelligence_id: int
-) -> dict:
+def get_intelligence_version_history(session: Session, intelligence_id: int) -> dict:
     """Retrieve the complete version lineage for an intelligence record.
 
     Returns the current version and all previous versions in chronological order
@@ -251,7 +269,9 @@ def get_intelligence_version_history(
     """
     record = session.get(Intelligence, intelligence_id)
     if record is None:
-        raise IntelligenceNotFoundError(f"Intelligence record {intelligence_id} was not found.")
+        raise IntelligenceNotFoundError(
+            f"Intelligence record {intelligence_id} was not found."
+        )
 
     # Build version chain by following previous_version links
     version_chain = []
@@ -274,25 +294,35 @@ def get_intelligence_version_history(
         # Get next_version_id from relationship if loaded, otherwise compute from chain
         next_ver_id = None
         if v.next_version:
-            next_ver_id = v.next_version.id if isinstance(v.next_version, Intelligence) else v.next_version
+            next_ver_id = (
+                v.next_version.id
+                if isinstance(v.next_version, Intelligence)
+                else v.next_version
+            )
 
-        versions.append({
-            "id": v.id,
-            "version": v.version,
-            "title": v.title,
-            "original_content": v.original_content,
-            "normalized_content": v.normalized_content,
-            "threat_type": v.threat_type,
-            "severity": v.severity.value if hasattr(v.severity, 'value') else v.severity,
-            "risk_score": v.risk_score,
-            "processing_status": v.processing_status.value if hasattr(v.processing_status, 'value') else v.processing_status,
-            "collected_at": v.collected_at,
-            "analyzed_at": v.analyzed_at,
-            "created_at": v.created_at,
-            "updated_at": v.updated_at,
-            "previous_version_id": v.previous_version_id,
-            "next_version_id": next_ver_id,
-        })
+        versions.append(
+            {
+                "id": v.id,
+                "version": v.version,
+                "title": v.title,
+                "original_content": v.original_content,
+                "normalized_content": v.normalized_content,
+                "threat_type": v.threat_type,
+                "severity": v.severity.value
+                if hasattr(v.severity, "value")
+                else v.severity,
+                "risk_score": v.risk_score,
+                "processing_status": v.processing_status.value
+                if hasattr(v.processing_status, "value")
+                else v.processing_status,
+                "collected_at": v.collected_at,
+                "analyzed_at": v.analyzed_at,
+                "created_at": v.created_at,
+                "updated_at": v.updated_at,
+                "previous_version_id": v.previous_version_id,
+                "next_version_id": next_ver_id,
+            }
+        )
 
     # current is the latest version (last in chain)
     latest = version_chain[-1] if version_chain else record
@@ -309,4 +339,5 @@ def get_intelligence_version_history(
 
 class IntelligenceVersionNotFoundError(Exception):
     """Raised when an intelligence record has no version history."""
+
     pass

@@ -1,4 +1,5 @@
 """Versioned API routes for sources and intelligence ingestion."""
+
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
@@ -23,16 +24,22 @@ router = APIRouter(prefix="/api/v1", tags=["CTI"])
 
 @router.post("/sources", response_model=SourceRead, status_code=status.HTTP_201_CREATED)
 def create_source(payload: SourceCreate, db: Session = Depends(get_db)):
-    existing = db.scalar(select(Source).where(Source.source_identifier == payload.source_identifier))
+    existing = db.scalar(
+        select(Source).where(Source.source_identifier == payload.source_identifier)
+    )
     if existing is not None:
-        raise HTTPException(status_code=409, detail="A source with this identifier already exists.")
+        raise HTTPException(
+            status_code=409, detail="A source with this identifier already exists."
+        )
     source = Source(**payload.model_dump())
     db.add(source)
     try:
         db.commit()
     except Exception as exc:
         db.rollback()
-        raise HTTPException(status_code=409, detail="Source could not be created; check unique fields.") from exc
+        raise HTTPException(
+            status_code=409, detail="Source could not be created; check unique fields."
+        ) from exc
     db.refresh(source)
     return source
 
