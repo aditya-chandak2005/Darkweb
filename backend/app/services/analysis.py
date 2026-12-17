@@ -11,7 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from backend.app.models import Entity, Intelligence
-from backend.app.models.enums import EntityType, ProcessingStatus
+from backend.app.models.enums import EntityType, ProcessingStatus, Severity
 
 # Comprehensive TLD list - includes common gTLDs, ccTLDs, and new gTLDs
 TLD_PATTERN = (
@@ -290,15 +290,9 @@ def get_intelligence_version_history(session: Session, intelligence_id: int) -> 
 
     # Convert to dict format
     versions = []
-    for v in version_chain:
-        # Get next_version_id from relationship if loaded, otherwise compute from chain
-        next_ver_id = None
-        if v.next_version:
-            next_ver_id = (
-                v.next_version.id
-                if isinstance(v.next_version, Intelligence)
-                else v.next_version
-            )
+    for i, v in enumerate(version_chain):
+        # Get next_version_id from chain position (more reliable than backref)
+        next_ver_id = version_chain[i + 1].id if i + 1 < len(version_chain) else None
 
         versions.append(
             {
@@ -341,3 +335,242 @@ class IntelligenceVersionNotFoundError(Exception):
     """Raised when an intelligence record has no version history."""
 
     pass
+
+
+class IntelligenceVersionAlreadyExistsError(Exception):
+    """Raised when attempting to create a version that already exists."""
+
+    pass
+
+
+def create_intelligence_version(
+    session: Session,
+    intelligence_id: int,
+    title: str | None = None,
+    original_content: str | None = None,
+    normalized_content: str | None = None,
+    threat_type: str | None = None,
+    severity: Severity | None = None,
+) -> Intelligence:
+    """Create a new version of an existing intelligence record.
+
+    Archives the current version and creates a new version with updated content.
+    The new version is linked via previous_version_id to the current version.
+
+    Args:
+        session: Database session
+        intelligence_id: ID of the latest intelligence version
+        title: New title (uses current if None)
+        original_content: New original content (uses current if None)
+        normalized_content: New normalized content (uses current if None)
+        threat_type: New threat type (uses current if None)
+        severity: New severity (uses current if None)
+
+    Returns:
+        The newly created Intelligence record (the new version)
+    """
+    from backend.app.models import Intelligence
+    from backend.app.models.enums import ProcessingStatus
+    from backend.app.services.ingestion import fingerprint_content
+
+    # Fetch the current version with related entities
+    current = session.get(Intelligence, intelligence_id)
+    if current is None:
+        raise IntelligenceVersionNotFoundError(
+            f"Intelligence record {intelligence_id} not found."
+        )
+
+    # Archive the current version
+    current.processing_status = ProcessingStatus.ARCHIVED
+    session.add(current)
+
+    # Determine new content values
+    new_original = (
+        original_content if original_content is not None else current.original_content
+    )
+    new_normalized = (
+        normalized_content
+        if normalized_content is not None
+        else current.normalized_content
+    )
+
+    # Generate fingerprint from new normalized content
+    new_fingerprint = fingerprint_content(new_normalized)
+
+    # Create new version with incremented version number
+    new_version = Intelligence(
+        source_id=current.source_id,
+        external_id=current.external_id,
+        title=title if title is not None else current.title,
+        original_content=new_original,
+        normalized_content=new_normalized,
+        content_fingerprint=new_fingerprint,
+        threat_type=threat_type if threat_type is not None else current.threat_type,
+        severity=severity if severity is not None else current.severity,
+        risk_score=current.risk_score,
+        processing_status=ProcessingStatus.NEW,
+        version=current.version + 1,
+        previous_version_id=current.id,
+        collected_at=current.collected_at,
+        analyzed_at=None,
+    )
+    session.add(new_version)
+    try:
+        session.commit()
+    except Exception:
+        session.rollback()
+        raise
+    session.refresh(new_version)
+    return new_version
+
+
+def compare_intelligence_versions(session: Session, intelligence_id: int) -> dict:
+    """Compare an intelligence record with its previous version.
+
+    Returns a diff showing what changed between the current version and
+    its immediate predecessor.
+
+    Args:
+        session: Database session
+        intelligence_id: ID of the current intelligence version
+
+    Returns:
+        Dictionary with diff information including changed fields
+    """
+    from backend.app.models import Intelligence
+
+    current = session.get(Intelligence, intelligence_id)
+    if current is None:
+        raise IntelligenceVersionNotFoundError(
+            f"Intelligence record {intelligence_id} not found."
+        )
+
+    if current.previous_version_id is None:
+        # No previous version to compare
+        return {
+            "intelligence_id": intelligence_id,
+            "version": current.version,
+            "previous_version_exists": False,
+            "changes": {},
+            "message": "This is the first version of this intelligence record.",
+        }
+
+    previous = session.get(Intelligence, current.previous_version_id)
+    if previous is None:
+        raise IntelligenceVersionNotFoundError(
+            f"Previous version {current.previous_version_id} not found."
+        )
+
+    changes = {}
+    changed_fields = []
+
+    # Compare each field
+    field_pairs = [
+        ("title", current.title, previous.title),
+        (
+            "original_content",
+            current.original_content,
+            previous.original_content,
+        ),
+        (
+            "normalized_content",
+            current.normalized_content,
+            previous.normalized_content,
+        ),
+        ("threat_type", current.threat_type, previous.threat_type),
+        ("severity", str(current.severity), str(previous.severity)),
+        ("risk_score", current.risk_score, previous.risk_score),
+    ]
+
+    for field_name, current_val, previous_val in field_pairs:
+        if current_val != previous_val:
+            changed_fields.append(field_name)
+            changes[field_name] = {
+                "from": previous_val,
+                "to": current_val,
+            }
+
+    return {
+        "intelligence_id": intelligence_id,
+        "version": current.version,
+        "previous_version_id": current.previous_version_id,
+        "previous_version_exists": True,
+        "changes": changes,
+        "changed_fields": changed_fields,
+        "has_changes": len(changed_fields) > 0,
+        "message": f"Version {current.version} differs from version {previous.version}",
+    }
+
+
+def compare_two_versions(
+    session: Session, intelligence_id: int, target_version: int
+) -> dict:
+    """Compare a specific version of an intelligence record with its predecessor.
+
+    Args:
+        session: Database session
+        intelligence_id: ID of the intelligence version to compare
+        target_version: The specific version number to compare as "current"
+
+    Returns:
+        Dictionary with diff information
+    """
+    from backend.app.models import Intelligence
+
+    target = session.scalar(
+        select(Intelligence).where(
+            Intelligence.id == intelligence_id, Intelligence.version == target_version
+        )
+    )
+    if target is None:
+        raise IntelligenceVersionNotFoundError(
+            f"Intelligence record {intelligence_id} version {target_version} not found."
+        )
+
+    if target.previous_version_id is None:
+        return {
+            "intelligence_id": intelligence_id,
+            "target_version": target_version,
+            "previous_version_exists": False,
+            "changes": {},
+            "message": f"Version {target_version} is the first version of this intelligence record.",
+        }
+
+    previous = session.get(Intelligence, target.previous_version_id)
+    if previous is None:
+        raise IntelligenceVersionNotFoundError(
+            f"Previous version {target.previous_version_id} not found."
+        )
+
+    changes = {}
+    changed_fields = []
+
+    field_pairs = [
+        ("title", target.title, previous.title),
+        (
+            "original_content",
+            target.original_content,
+            previous.original_content,
+        ),
+        ("threat_type", target.threat_type, previous.threat_type),
+        ("severity", str(target.severity), str(previous.severity)),
+        ("risk_score", target.risk_score, previous.risk_score),
+    ]
+
+    for field_name, target_val, previous_val in field_pairs:
+        if target_val != previous_val:
+            changed_fields.append(field_name)
+            changes[field_name] = {
+                "from": previous_val,
+                "to": target_val,
+            }
+
+    return {
+        "intelligence_id": intelligence_id,
+        "target_version": target_version,
+        "previous_version": previous.version,
+        "previous_version_id": previous.id,
+        "changes": changes,
+        "changed_fields": changed_fields,
+        "has_changes": len(changed_fields) > 0,
+    }

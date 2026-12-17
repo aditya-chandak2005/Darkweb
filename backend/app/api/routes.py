@@ -1,14 +1,20 @@
 """Versioned API routes for sources and intelligence ingestion."""
 
+from typing import Any
+
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from backend.app.database.connection import get_db
 from backend.app.models import Intelligence, Source
+from backend.app.models.enums import Severity
 from backend.app.schemas import IntelligenceRead, SourceCreate, SourceRead
 from backend.app.schemas.ingestion import IngestionRequest, IngestionResult
-from backend.app.schemas.analysis import IntelligenceVersionHistory
+from backend.app.schemas.analysis import (
+    IntelligenceVersionHistory,
+    IntelligenceVersionRead,
+)
 from backend.app.services.ingestion import (
     SourceInactiveError,
     SourceNotFoundError,
@@ -16,7 +22,11 @@ from backend.app.services.ingestion import (
 )
 from backend.app.services.analysis import (
     get_intelligence_version_history,
+    create_intelligence_version,
+    compare_intelligence_versions,
+    compare_two_versions,
     IntelligenceNotFoundError as AnalysisIntelligenceNotFoundError,
+    IntelligenceVersionNotFoundError,
 )
 
 router = APIRouter(prefix="/api/v1", tags=["CTI"])
@@ -96,6 +106,102 @@ def get_intelligence_versions(
     try:
         result = get_intelligence_version_history(db, intelligence_id)
     except AnalysisIntelligenceNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+    return result
+
+
+@router.post(
+    "/intelligence/{intelligence_id}/version",
+    response_model=IntelligenceVersionRead,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_version(
+    intelligence_id: int,
+    db: Session = Depends(get_db),
+    title: str | None = Query(default=None, description="New title for the version"),
+    original_content: str | None = Query(
+        default=None, description="New original content for the version"
+    ),
+    normalized_content: str | None = Query(
+        default=None, description="New normalized content for the version"
+    ),
+    threat_type: str | None = Query(default=None, description="New threat type"),
+    severity: Severity | None = Query(default=None, description="New severity level"),
+):
+    """Create a new version of an existing intelligence record.
+
+    Archives the current version and creates a new version with updated content.
+    Useful when intelligence evidence is updated with new information.
+
+    Returns the newly created version.
+    """
+    try:
+        new_version = create_intelligence_version(
+            session=db,
+            intelligence_id=intelligence_id,
+            title=title,
+            original_content=original_content,
+            normalized_content=normalized_content,
+            threat_type=threat_type,
+            severity=severity,
+        )
+    except AnalysisIntelligenceNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except IntelligenceVersionNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+    return new_version
+
+
+@router.get(
+    "/intelligence/{intelligence_id}/diff",
+    response_model=dict[str, Any],
+)
+def compare_versions(
+    intelligence_id: int,
+    db: Session = Depends(get_db),
+):
+    """Compare an intelligence record with its immediate previous version.
+
+    Returns a diff showing what changed between the current version and
+    its immediate predecessor. Useful for tracking evolution of threat
+    intelligence evidence over time.
+
+    Returns:
+        Dictionary with diff information including changed fields
+    """
+    try:
+        result = compare_intelligence_versions(db, intelligence_id)
+    except AnalysisIntelligenceNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except IntelligenceVersionNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+    return result
+
+
+@router.get(
+    "/intelligence/{intelligence_id}/diff/{version}",
+    response_model=dict[str, Any],
+)
+def compare_version(
+    intelligence_id: int,
+    version: int,
+    db: Session = Depends(get_db),
+):
+    """Compare a specific version of an intelligence record with its predecessor.
+
+    Args:
+        intelligence_id: ID of the intelligence record
+        version: Version number to compare as "current"
+
+    Returns:
+        Dictionary with diff information for the specified version
+    """
+    try:
+        result = compare_two_versions(db, intelligence_id, version)
+    except (AnalysisIntelligenceNotFoundError, IntelligenceVersionNotFoundError) as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
     return result
