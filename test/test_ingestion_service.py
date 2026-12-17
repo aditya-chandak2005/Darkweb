@@ -86,8 +86,12 @@ def test_same_content_from_different_sources_is_not_suppressed(session):
     )
     session.add(second_source)
     session.commit()
-    payload_one = IngestionRequest(source_id=first_source.id, title="Report A", content="Same evidence")
-    payload_two = IngestionRequest(source_id=second_source.id, title="Report B", content="Same evidence")
+    payload_one = IngestionRequest(
+        source_id=first_source.id, title="Report A", content="Same evidence"
+    )
+    payload_two = IngestionRequest(
+        source_id=second_source.id, title="Report B", content="Same evidence"
+    )
 
     first, duplicate_one = ingest_intelligence(session, payload_one)
     second, duplicate_two = ingest_intelligence(session, payload_two)
@@ -101,12 +105,16 @@ def test_unknown_or_inactive_source_is_rejected(session):
     with pytest.raises(SourceNotFoundError):
         ingest_intelligence(
             session,
-            IngestionRequest(source_id=1234, title="Report", content="Synthetic evidence"),
+            IngestionRequest(
+                source_id=1234, title="Report", content="Synthetic evidence"
+            ),
         )
 
     inactive = make_source(session, active=False)
     with pytest.raises(SourceInactiveError):
         ingest_intelligence(
             session,
-            IngestionRequest(source_id=inactive.id, title="Report", content="Synthetic evidence"),
+            IngestionRequest(
+                source_id=inactive.id, title="Report", content="Synthetic evidence"
+            ),
         )

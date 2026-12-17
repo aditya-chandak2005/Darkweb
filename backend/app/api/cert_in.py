@@ -1,5 +1,4 @@
 """API routes for the public CERT-In advisory collector."""
-from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
@@ -27,9 +26,11 @@ def run_cert_in_collection(db: Session = Depends(get_db)):
 
 @router.get("/status", response_model=CertInCollectorStatus)
 def cert_in_status(db: Session = Depends(get_db)):
-    source = db.scalar(select(Source).where(
-        Source.source_identifier == CERT_IN_SOURCE_IDENTIFIER
-    ))
+    source = db.scalar(
+        select(Source).where(Source.source_identifier == CERT_IN_SOURCE_IDENTIFIER)
+    )
     if source is None:
-        raise HTTPException(status_code=404, detail="CERT-In collector has not run yet.")
+        raise HTTPException(
+            status_code=404, detail="CERT-In collector has not run yet."
+        )
     return source

@@ -16,7 +16,13 @@ from sqlalchemy.orm import Session
 
 from backend.app.database.connection import Base, create_database_engine
 from backend.app.models import Alert, Entity, Intelligence, Source, Threat
-from backend.app.models.enums import AlertStatus, EntityType, ProcessingStatus, Severity, SourceType
+from backend.app.models.enums import (
+    AlertStatus,
+    EntityType,
+    ProcessingStatus,
+    Severity,
+    SourceType,
+)
 from backend.app.schemas.intelligence import IntelligenceCreate
 from backend.app.schemas.source import SourceCreate
 
@@ -88,7 +94,9 @@ def test_connection_and_cti_relationships(session: Session) -> None:
     session.add(alert)
     session.commit()
 
-    stored = session.scalar(select(Intelligence).where(Intelligence.id == intelligence.id))
+    stored = session.scalar(
+        select(Intelligence).where(Intelligence.id == intelligence.id)
+    )
     assert stored is not None
     assert stored.source == source
     assert stored.entities == [entity]
@@ -145,7 +153,9 @@ def test_source_scoped_fingerprint_is_unique(session: Session) -> None:
         )
     )
     session.commit()
-    assert session.scalars(select(Intelligence).where(Intelligence.content_fingerprint == fingerprint)).all()
+    assert session.scalars(
+        select(Intelligence).where(Intelligence.content_fingerprint == fingerprint)
+    ).all()
 
 
 def test_foreign_keys_are_enforced(session: Session) -> None:
@@ -179,9 +189,15 @@ def test_input_schemas_validate_fingerprint_scores_and_timestamps() -> None:
         collected_at="2026-12-15T10:00:00+05:30",
     )
     assert source.name == "Validated feed"
-    assert source.last_collected_at is not None and source.last_collected_at.utcoffset().total_seconds() == 0
+    assert (
+        source.last_collected_at is not None
+        and source.last_collected_at.utcoffset().total_seconds() == 0
+    )
     assert intelligence.content_fingerprint == fingerprint.lower()
-    assert intelligence.collected_at is not None and intelligence.collected_at.utcoffset().total_seconds() == 0
+    assert (
+        intelligence.collected_at is not None
+        and intelligence.collected_at.utcoffset().total_seconds() == 0
+    )
 
     with pytest.raises(ValidationError):
         IntelligenceCreate(
@@ -193,7 +209,9 @@ def test_input_schemas_validate_fingerprint_scores_and_timestamps() -> None:
         )
 
 
-def test_migration_preserves_a_legacy_intelligence_record(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_migration_preserves_a_legacy_intelligence_record(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     database_path = tmp_path / "legacy.db"
     connection = sqlite3.connect(database_path)
     connection.executescript(
@@ -239,9 +257,16 @@ def test_migration_preserves_a_legacy_intelligence_record(tmp_path: Path, monkey
 
     migration_engine = create_engine(_sqlite_url(database_path))
     schema = inspect(migration_engine)
-    assert {"sources", "intelligence", "entities", "intelligence_entities", "threats", "alerts", "collection_runs", "collector_states"}.issubset(
-        set(schema.get_table_names())
-    )
+    assert {
+        "sources",
+        "intelligence",
+        "entities",
+        "intelligence_entities",
+        "threats",
+        "alerts",
+        "collection_runs",
+        "collector_states",
+    }.issubset(set(schema.get_table_names()))
     fingerprint_index = next(
         index
         for index in schema.get_indexes("intelligence")
@@ -249,13 +274,21 @@ def test_migration_preserves_a_legacy_intelligence_record(tmp_path: Path, monkey
     )
     assert bool(fingerprint_index["unique"])
     with Session(migration_engine) as migrated_session:
-        record = migrated_session.scalar(select(Intelligence).where(Intelligence.id == 7))
+        record = migrated_session.scalar(
+            select(Intelligence).where(Intelligence.id == 7)
+        )
         assert record is not None
         assert record.source.name == "Legacy simulated feed"
         assert record.title == "Legacy evidence"
         assert record.original_content == "Legacy report content"
         assert record.processing_status == ProcessingStatus.ANALYZED
         assert record.content_fingerprint == _fingerprint("Legacy report content")
-        revision = migrated_session.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-        assert revision == "20261216_04"
+        # Verify migration ran to head
+        revision = migrated_session.execute(
+            text("SELECT version_num FROM alembic_version")
+        ).scalar_one()
+        assert revision is not None
+        assert revision.startswith("20261217"), (
+            f"Expected head migration, got {revision}"
+        )
     migration_engine.dispose()

@@ -18,17 +18,21 @@ depends_on = None
 def upgrade() -> None:
     """Add a safe uniqueness invariant without discarding historical evidence."""
     bind = op.get_bind()
-    duplicate = bind.execute(
-        sa.text(
-            """
+    duplicate = (
+        bind.execute(
+            sa.text(
+                """
             SELECT source_id, content_fingerprint, COUNT(*) AS duplicate_count
             FROM intelligence
             GROUP BY source_id, content_fingerprint
             HAVING COUNT(*) > 1
             LIMIT 1
             """
+            )
         )
-    ).mappings().first()
+        .mappings()
+        .first()
+    )
     if duplicate is not None:
         raise RuntimeError(
             "Cannot enforce source-scoped fingerprint uniqueness while duplicate "
@@ -47,4 +51,6 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     """Remove only the non-destructive uniqueness index."""
-    op.drop_index("uq_intelligence_source_content_fingerprint", table_name="intelligence")
+    op.drop_index(
+        "uq_intelligence_source_content_fingerprint", table_name="intelligence"
+    )

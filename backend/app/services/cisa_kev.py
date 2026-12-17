@@ -1,4 +1,5 @@
 """Authorized collector for CISA's public Known Exploited Vulnerabilities feed."""
+
 from __future__ import annotations
 
 import json
@@ -67,15 +68,21 @@ def _validate_catalog(catalog: dict) -> tuple[str, datetime, list[dict]]:
     if not isinstance(version, str) or not version.strip():
         raise CisaKevFeedError("CISA catalogVersion is missing or invalid.")
     if not isinstance(released, str) or not isinstance(records, list):
-        raise CisaKevFeedError("CISA catalog release timestamp or vulnerabilities list is invalid.")
+        raise CisaKevFeedError(
+            "CISA catalog release timestamp or vulnerabilities list is invalid."
+        )
     try:
         released_at = datetime.fromisoformat(released.replace("Z", "+00:00"))
     except ValueError as exc:
-        raise CisaKevFeedError("CISA dateReleased is not a valid ISO timestamp.") from exc
+        raise CisaKevFeedError(
+            "CISA dateReleased is not a valid ISO timestamp."
+        ) from exc
     if released_at.tzinfo is None:
         raise CisaKevFeedError("CISA dateReleased must include a timezone.")
     if not isinstance(count, int) or count != len(records):
-        raise CisaKevFeedError("CISA catalog count does not match its vulnerabilities array.")
+        raise CisaKevFeedError(
+            "CISA catalog count does not match its vulnerabilities array."
+        )
     return version, released_at.astimezone(timezone.utc), records
 
 
@@ -85,12 +92,20 @@ def _record_to_payload(record: dict) -> IngestionRequest | None:
         return None
     cve_id = record.get("cveID")
     required = (
-        "vendorProject", "product", "vulnerabilityName", "dateAdded",
-        "shortDescription", "requiredAction", "dueDate",
+        "vendorProject",
+        "product",
+        "vulnerabilityName",
+        "dateAdded",
+        "shortDescription",
+        "requiredAction",
+        "dueDate",
     )
     if not isinstance(cve_id, str) or not CVE_PATTERN.fullmatch(cve_id):
         return None
-    if any(not isinstance(record.get(field), str) or not record[field].strip() for field in required):
+    if any(
+        not isinstance(record.get(field), str) or not record[field].strip()
+        for field in required
+    ):
         return None
     try:
         date.fromisoformat(record["dateAdded"])
@@ -153,7 +168,7 @@ def collect_cisa_kev(
             continue
         payloads.append(payload.model_copy(update={"source_id": source.id}))
 
-    inserted, duplicates = ingest_intelligence_batch(session, source, payloads)
+    inserted, duplicates, updated = ingest_intelligence_batch(session, source, payloads)
     collected_at = datetime.now(timezone.utc)
     source.last_collected_at = collected_at
     session.add(source)
@@ -167,6 +182,7 @@ def collect_cisa_kev(
         records_received=len(records),
         records_inserted=inserted,
         records_duplicated=duplicates,
+        records_updated=updated,
         records_skipped=skipped,
         collected_at=collected_at,
         source_url=CISA_KEV_URL,

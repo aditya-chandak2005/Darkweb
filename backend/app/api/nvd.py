@@ -1,4 +1,5 @@
 """API endpoints for NVD vulnerability enrichment and incremental synchronization."""
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 

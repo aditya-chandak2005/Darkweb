@@ -1,4 +1,5 @@
 """Response schemas for collector automation and execution history."""
+
 from datetime import datetime
 from pydantic import BaseModel, ConfigDict
 

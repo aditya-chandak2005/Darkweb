@@ -1,4 +1,5 @@
 """Incremental NVD CVE synchronization using the official NVD API 2.0."""
+
 from __future__ import annotations
 
 import json
@@ -19,7 +20,9 @@ from backend.app.schemas.ingestion import IngestionRequest
 from backend.app.schemas.nvd import NvdSyncResult
 from backend.app.services.ingestion import ingest_intelligence_batch
 from backend.app.services.nvd import (
-    NVD_API_URL, NVD_SOURCE_IDENTIFIER, NvdApiError, _severity,
+    NVD_API_URL,
+    NVD_SOURCE_IDENTIFIER,
+    _severity,
 )
 
 MAX_WINDOW_DAYS = 120
@@ -37,22 +40,31 @@ def _timestamp(value: datetime) -> str:
     return value.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z")
 
 
-def build_nvd_sync_url(start: datetime, end: datetime, start_index: int, page_size: int = RESULTS_PER_PAGE) -> str:
+def build_nvd_sync_url(
+    start: datetime, end: datetime, start_index: int, page_size: int = RESULTS_PER_PAGE
+) -> str:
     if start.tzinfo is None or end.tzinfo is None or end <= start:
-        raise NvdSyncError("NVD sync window must use ordered timezone-aware timestamps.")
+        raise NvdSyncError(
+            "NVD sync window must use ordered timezone-aware timestamps."
+        )
     if end - start > timedelta(days=MAX_WINDOW_DAYS):
         raise NvdSyncError("NVD API modification windows cannot exceed 120 days.")
-    query = urlencode({
-        "lastModStartDate": _timestamp(start),
-        "lastModEndDate": _timestamp(end),
-        "resultsPerPage": page_size,
-        "startIndex": start_index,
-    })
+    query = urlencode(
+        {
+            "lastModStartDate": _timestamp(start),
+            "lastModEndDate": _timestamp(end),
+            "resultsPerPage": page_size,
+            "startIndex": start_index,
+        }
+    )
     return f"{NVD_API_URL}?{query}"
 
 
 def fetch_nvd_modified_page(
-    start: datetime, end: datetime, start_index: int, page_size: int = RESULTS_PER_PAGE,
+    start: datetime,
+    end: datetime,
+    start_index: int,
+    page_size: int = RESULTS_PER_PAGE,
     timeout: float = 60.0,
 ) -> dict:
     url = build_nvd_sync_url(start, end, start_index, page_size)
@@ -70,26 +82,42 @@ def fetch_nvd_modified_page(
             if len(raw) > MAX_PAGE_BYTES:
                 raise NvdSyncError("NVD response exceeded the 25 MiB page limit.")
             payload = json.loads(raw.decode("utf-8"))
-            if not isinstance(payload, dict) or not isinstance(payload.get("vulnerabilities"), list):
-                raise NvdSyncError("NVD returned an unexpected synchronization response.")
+            if not isinstance(payload, dict) or not isinstance(
+                payload.get("vulnerabilities"), list
+            ):
+                raise NvdSyncError(
+                    "NVD returned an unexpected synchronization response."
+                )
             return payload
         except HTTPError as exc:
             if exc.code not in {403, 429, 503} or attempt == 3:
-                raise NvdSyncError(f"NVD API synchronization failed with HTTP {exc.code}.") from exc
+                raise NvdSyncError(
+                    f"NVD API synchronization failed with HTTP {exc.code}."
+                ) from exc
             retry_after = exc.headers.get("Retry-After")
-            delay = min(60.0, float(retry_after)) if retry_after and retry_after.isdigit() else 2 ** (attempt + 1)
+            delay = (
+                min(60.0, float(retry_after))
+                if retry_after and retry_after.isdigit()
+                else 2 ** (attempt + 1)
+            )
             time.sleep(delay)
         except (URLError, TimeoutError) as exc:
             if attempt == 3:
-                raise NvdSyncError(f"Unable to retrieve NVD modified CVEs: {exc}") from exc
+                raise NvdSyncError(
+                    f"Unable to retrieve NVD modified CVEs: {exc}"
+                ) from exc
             time.sleep(2 ** (attempt + 1))
         except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-            raise NvdSyncError("NVD returned invalid JSON during synchronization.") from exc
+            raise NvdSyncError(
+                "NVD returned invalid JSON during synchronization."
+            ) from exc
     raise NvdSyncError("NVD synchronization exhausted retries.")
 
 
 def _get_nvd_source(session: Session) -> Source:
-    source = session.scalar(select(Source).where(Source.source_identifier == NVD_SOURCE_IDENTIFIER))
+    source = session.scalar(
+        select(Source).where(Source.source_identifier == NVD_SOURCE_IDENTIFIER)
+    )
     if source is None:
         source = Source(
             name="NIST National Vulnerability Database",
@@ -104,7 +132,9 @@ def _get_nvd_source(session: Session) -> Source:
             session.commit()
         except IntegrityError:
             session.rollback()
-            source = session.scalar(select(Source).where(Source.source_identifier == NVD_SOURCE_IDENTIFIER))
+            source = session.scalar(
+                select(Source).where(Source.source_identifier == NVD_SOURCE_IDENTIFIER)
+            )
             if source is None:
                 raise
         else:
@@ -114,7 +144,9 @@ def _get_nvd_source(session: Session) -> Source:
     return source
 
 
-def _page_payloads(vulnerabilities: list[dict], source_id: int) -> tuple[list[IngestionRequest], int]:
+def _page_payloads(
+    vulnerabilities: list[dict], source_id: int
+) -> tuple[list[IngestionRequest], int]:
     payloads: list[IngestionRequest] = []
     skipped = 0
     for item in vulnerabilities:
@@ -127,8 +159,14 @@ def _page_payloads(vulnerabilities: list[dict], source_id: int) -> tuple[list[In
             skipped += 1
             continue
         descriptions = cve.get("descriptions") or []
-        description = next((d.get("value", "") for d in descriptions
-                            if isinstance(d, dict) and d.get("lang") == "en"), "")
+        description = next(
+            (
+                d.get("value", "")
+                for d in descriptions
+                if isinstance(d, dict) and d.get("lang") == "en"
+            ),
+            "",
+        )
         if not description:
             description = f"NVD record for {cve_id}"
         metrics = cve.get("metrics") or {}
@@ -137,16 +175,20 @@ def _page_payloads(vulnerabilities: list[dict], source_id: int) -> tuple[list[In
             entries = metrics.get(key) or []
             if entries:
                 data = entries[0].get("cvssData") or {}
-                cvss_severity = data.get("baseSeverity") or entries[0].get("baseSeverity")
+                cvss_severity = data.get("baseSeverity") or entries[0].get(
+                    "baseSeverity"
+                )
                 break
-        payloads.append(IngestionRequest(
-            source_id=source_id,
-            external_id=cve_id,
-            title=f"{cve_id}: NVD vulnerability record",
-            content=json.dumps(cve, ensure_ascii=False, sort_keys=True),
-            threat_type="VULNERABILITY_NVD",
-            severity=_severity(cvss_severity),
-        ))
+        payloads.append(
+            IngestionRequest(
+                source_id=source_id,
+                external_id=cve_id,
+                title=f"{cve_id}: NVD vulnerability record",
+                content=json.dumps(cve, ensure_ascii=False, sort_keys=True),
+                threat_type="VULNERABILITY_NVD",
+                severity=_severity(cvss_severity),
+            )
+        )
     return payloads, skipped
 
 
@@ -183,7 +225,7 @@ def sync_nvd_modified_cves(
     source = _get_nvd_source(session)
     start_index = 0
     total_results: int | None = None
-    pages = received = inserted = duplicates = skipped = 0
+    pages = received = inserted = duplicates = updated = skipped = 0
     while True:
         page = fetch_page(window_start, window_end, start_index, page_size)
         vulnerabilities = page.get("vulnerabilities")
@@ -195,16 +237,23 @@ def sync_nvd_modified_cves(
         if total_results is None:
             total_results = reported_total
         elif reported_total != total_results:
-            raise NvdSyncError("NVD totalResults changed during pagination; checkpoint not advanced.")
+            raise NvdSyncError(
+                "NVD totalResults changed during pagination; checkpoint not advanced."
+            )
         if len(vulnerabilities) > page_size:
-            raise NvdSyncError("NVD returned more records than the requested page size.")
+            raise NvdSyncError(
+                "NVD returned more records than the requested page size."
+            )
 
         payloads, page_skipped = _page_payloads(vulnerabilities, source.id)
-        page_inserted, page_duplicates = ingest_intelligence_batch(session, source, payloads)
+        page_inserted, page_duplicates, page_updated = ingest_intelligence_batch(
+            session, source, payloads
+        )
         session.commit()
         received += len(vulnerabilities)
         inserted += page_inserted
         duplicates += page_duplicates
+        updated += page_updated
         skipped += page_skipped
         pages += 1
         start_index += len(vulnerabilities)
@@ -229,6 +278,7 @@ def sync_nvd_modified_cves(
         records_received=received,
         records_inserted=inserted,
         records_duplicated=duplicates,
+        records_updated=updated,
         records_skipped=skipped,
         collected_at=collected_at,
         next_sync_from=window_end,

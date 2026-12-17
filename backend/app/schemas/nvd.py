@@ -1,4 +1,5 @@
 """Request and response schemas for NVD CVE enrichment and synchronization."""
+
 from datetime import datetime
 from pydantic import BaseModel, Field
 
@@ -16,6 +17,7 @@ class NvdCollectionResult(BaseModel):
     cvss_severity: str | None
     records_inserted: int
     records_duplicated: int
+    records_updated: int
     collected_at: datetime
     source_url: str
 
@@ -28,6 +30,7 @@ class NvdSyncResult(BaseModel):
     records_received: int
     records_inserted: int
     records_duplicated: int
+    records_updated: int
     records_skipped: int
     collected_at: datetime
     next_sync_from: datetime

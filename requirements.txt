@@ -5,6 +5,14 @@ SQLAlchemy==2.0.52
 psycopg[binary]==3.3.5
 alembic==1.20.1
 APScheduler==3.11.0
+pydantic-settings==2.10.1
+email-validator==2.4.0
 
 # Development and verification
 pytest==9.2.0
+pytest-asyncio==0.25.3
+httpx==0.28.1
+
+# Code quality
+ruff==0.12.1
+mypy==1.16.1

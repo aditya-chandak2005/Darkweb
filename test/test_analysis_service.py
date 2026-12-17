@@ -1,4 +1,5 @@
 """Tests for deterministic IOC extraction and analysis persistence."""
+
 import pytest
 from sqlalchemy import create_engine, select, event
 from sqlalchemy.orm import Session
@@ -8,7 +9,9 @@ from backend.app.models import Entity, Intelligence, Source
 from backend.app.models.enums import ProcessingStatus, SourceType
 from backend.app.schemas.ingestion import IngestionRequest
 from backend.app.services.analysis import (
-    IntelligenceNotFoundError, analyze_intelligence, analyze_pending_intelligence,
+    IntelligenceNotFoundError,
+    analyze_intelligence,
+    analyze_pending_intelligence,
     extract_indicators,
 )
 from backend.app.services.ingestion import ingest_intelligence
@@ -31,7 +34,9 @@ def session(tmp_path):
 
 
 def _ingest(session, content):
-    source = session.scalar(select(Source).where(Source.source_identifier == "test:analysis"))
+    source = session.scalar(
+        select(Source).where(Source.source_identifier == "test:analysis")
+    )
     if source is None:
         source = Source(
             name="Analysis test feed",
@@ -41,11 +46,14 @@ def _ingest(session, content):
         session.add(source)
         session.commit()
         session.refresh(source)
-    return ingest_intelligence(session, IngestionRequest(
-        source_id=source.id,
-        title="Synthetic IOC report",
-        content=content,
-    ))[0]
+    return ingest_intelligence(
+        session,
+        IngestionRequest(
+            source_id=source.id,
+            title="Synthetic IOC report",
+            content=content,
+        ),
+    )[0]
 
 
 def test_extracts_ip_domain_url_and_email():
