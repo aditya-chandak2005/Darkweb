@@ -7,10 +7,15 @@ from backend.app.database.connection import get_db
 from backend.app.models import Intelligence, Source
 from backend.app.schemas import IntelligenceRead, SourceCreate, SourceRead
 from backend.app.schemas.ingestion import IngestionRequest, IngestionResult
+from backend.app.schemas.analysis import IntelligenceVersionHistory
 from backend.app.services.ingestion import (
     SourceInactiveError,
     SourceNotFoundError,
     ingest_intelligence,
+)
+from backend.app.services.analysis import (
+    get_intelligence_version_history,
+    IntelligenceNotFoundError as AnalysisIntelligenceNotFoundError,
 )
 
 router = APIRouter(prefix="/api/v1", tags=["CTI"])
@@ -66,3 +71,24 @@ def list_intelligence(
         statement = statement.where(Intelligence.source_id == source_id)
     statement = statement.order_by(Intelligence.collected_at.desc()).limit(limit)
     return db.scalars(statement).all()
+
+
+@router.get(
+    "/intelligence/{intelligence_id}/versions",
+    response_model=IntelligenceVersionHistory,
+)
+def get_intelligence_versions(
+    intelligence_id: int,
+    db: Session = Depends(get_db),
+):
+    """Get the complete version history and lineage for an intelligence record.
+
+    Returns the current version with all previous versions in chronological order.
+    Useful for tracking how threat intelligence evidence has evolved over time.
+    """
+    try:
+        result = get_intelligence_version_history(db, intelligence_id)
+    except AnalysisIntelligenceNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+    return result

@@ -239,3 +239,74 @@ def analyze_pending_intelligence(session: Session, limit: int = 50) -> dict:
         "records_failed": failed,
         "results": results,
     }
+
+
+def get_intelligence_version_history(
+    session: Session, intelligence_id: int
+) -> dict:
+    """Retrieve the complete version lineage for an intelligence record.
+
+    Returns the current version and all previous versions in chronological order
+    (oldest first). This allows tracking how threat intelligence evidence has evolved.
+    """
+    record = session.get(Intelligence, intelligence_id)
+    if record is None:
+        raise IntelligenceNotFoundError(f"Intelligence record {intelligence_id} was not found.")
+
+    # Build version chain by following previous_version links
+    version_chain = []
+    current = record
+
+    # Traverse backwards to find all previous versions
+    while current is not None:
+        version_chain.append(current)
+        if current.previous_version_id:
+            current = session.get(Intelligence, current.previous_version_id)
+        else:
+            current = None
+
+    # Reverse to get chronological order (oldest first)
+    version_chain.reverse()
+
+    # Convert to dict format
+    versions = []
+    for v in version_chain:
+        # Get next_version_id from relationship if loaded, otherwise compute from chain
+        next_ver_id = None
+        if v.next_version:
+            next_ver_id = v.next_version.id if isinstance(v.next_version, Intelligence) else v.next_version
+
+        versions.append({
+            "id": v.id,
+            "version": v.version,
+            "title": v.title,
+            "original_content": v.original_content,
+            "normalized_content": v.normalized_content,
+            "threat_type": v.threat_type,
+            "severity": v.severity.value if hasattr(v.severity, 'value') else v.severity,
+            "risk_score": v.risk_score,
+            "processing_status": v.processing_status.value if hasattr(v.processing_status, 'value') else v.processing_status,
+            "collected_at": v.collected_at,
+            "analyzed_at": v.analyzed_at,
+            "created_at": v.created_at,
+            "updated_at": v.updated_at,
+            "previous_version_id": v.previous_version_id,
+            "next_version_id": next_ver_id,
+        })
+
+    # current is the latest version (last in chain)
+    latest = version_chain[-1] if version_chain else record
+
+    result = {
+        "current_version_id": latest.id,
+        "current_version": versions[-1] if versions else None,
+        "previous_versions": versions[:-1],
+        "version_count": len(versions),
+    }
+
+    return result
+
+
+class IntelligenceVersionNotFoundError(Exception):
+    """Raised when an intelligence record has no version history."""
+    pass

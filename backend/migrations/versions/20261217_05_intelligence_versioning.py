@@ -17,59 +17,130 @@ depends_on = None
 
 
 def upgrade() -> None:
-    # Use batch mode for SQLite to support constraint operations
-    with op.batch_alter_table("intelligence", recreate="always") as batch_op:
-        # Check if the unique constraint exists and drop it
-        bind = op.get_bind()
+    bind = op.get_bind()
+
+    # For SQLite with foreign key references, we need to disable FK checks
+    # and use a different approach than recreate="always"
+    if bind.dialect.name == "sqlite":
+        # Disable foreign key checks temporarily
+        op.execute("PRAGMA foreign_keys=OFF")
+
+        # Drop the unique constraint if it exists
         insp = inspect(bind)
         constraints = insp.get_unique_constraints("intelligence")
         constraint_names = {c["name"] for c in constraints}
 
         if "uq_intelligence_source_external_id" in constraint_names:
-            batch_op.drop_constraint(
-                "uq_intelligence_source_external_id",
-                type_="unique"
-            )
+            with op.batch_alter_table("intelligence") as batch_op:
+                batch_op.drop_constraint("uq_intelligence_source_external_id", type_="unique")
 
         # Add version column (default 1 for existing records)
-        batch_op.add_column(
-            sa.Column("version", sa.Integer(), nullable=False, server_default=sa.text("1"))
-        )
+        with op.batch_alter_table("intelligence") as batch_op:
+            batch_op.add_column(
+                sa.Column("version", sa.Integer(), nullable=False, server_default=sa.text("1"))
+            )
 
         # Add previous_version_id column with self-referential FK
-        batch_op.add_column(
-            sa.Column("previous_version_id", sa.Integer(), nullable=True)
-        )
-        batch_op.create_foreign_key(
-            "fk_intelligence_previous_version",
-            "intelligence",
-            ["previous_version_id"], ["id"],
-            ondelete="SET NULL"
-        )
+        with op.batch_alter_table("intelligence") as batch_op:
+            batch_op.add_column(
+                sa.Column("previous_version_id", sa.Integer(), nullable=True)
+            )
+            batch_op.create_foreign_key(
+                "fk_intelligence_previous_version",
+                "intelligence",
+                ["previous_version_id"], ["id"],
+                ondelete="SET NULL"
+            )
 
         # Add index for version queries (only if it doesn't exist)
         indexes = insp.get_indexes("intelligence")
         if not any(idx["name"] == "ix_intelligence_version" for idx in indexes):
-            batch_op.create_index("ix_intelligence_version", ["version"], unique=False)
+            with op.batch_alter_table("intelligence") as batch_op:
+                batch_op.create_index("ix_intelligence_version", ["version"], unique=False)
+
+        # Re-enable foreign key checks
+        op.execute("PRAGMA foreign_keys=ON")
+    else:
+        # For PostgreSQL and other databases, use recreate="always"
+        with op.batch_alter_table("intelligence", recreate="always") as batch_op:
+            # Check if the unique constraint exists and drop it
+            insp = inspect(bind)
+            constraints = insp.get_unique_constraints("intelligence")
+            constraint_names = {c["name"] for c in constraints}
+
+            if "uq_intelligence_source_external_id" in constraint_names:
+                batch_op.drop_constraint(
+                    "uq_intelligence_source_external_id",
+                    type_="unique"
+                )
+
+            # Add version column (default 1 for existing records)
+            batch_op.add_column(
+                sa.Column("version", sa.Integer(), nullable=False, server_default=sa.text("1"))
+            )
+
+            # Add previous_version_id column with self-referential FK
+            batch_op.add_column(
+                sa.Column("previous_version_id", sa.Integer(), nullable=True)
+            )
+            batch_op.create_foreign_key(
+                "fk_intelligence_previous_version",
+                "intelligence",
+                ["previous_version_id"], ["id"],
+                ondelete="SET NULL"
+            )
+
+            # Add index for version queries (only if it doesn't exist)
+            indexes = insp.get_indexes("intelligence")
+            if not any(idx["name"] == "ix_intelligence_version" for idx in indexes):
+                batch_op.create_index("ix_intelligence_version", ["version"], unique=False)
 
 
 def downgrade() -> None:
-    # Use batch mode for SQLite to support constraint operations
-    with op.batch_alter_table("intelligence", recreate="always") as batch_op:
+    bind = op.get_bind()
+
+    if bind.dialect.name == "sqlite":
+        # Disable foreign key checks temporarily
+        op.execute("PRAGMA foreign_keys=OFF")
+
         # Remove indexes
-        bind = op.get_bind()
         insp = inspect(bind)
         indexes = insp.get_indexes("intelligence")
         if any(idx["name"] == "ix_intelligence_version" for idx in indexes):
-            batch_op.drop_index("ix_intelligence_version")
+            with op.batch_alter_table("intelligence") as batch_op:
+                batch_op.drop_index("ix_intelligence_version")
 
         # Remove foreign key and columns
-        batch_op.drop_constraint("fk_intelligence_previous_version", type_="foreignkey")
-        batch_op.drop_column("intelligence", "previous_version_id")
-        batch_op.drop_column("intelligence", "version")
+        with op.batch_alter_table("intelligence") as batch_op:
+            batch_op.drop_constraint("fk_intelligence_previous_version", type_="foreignkey")
+            batch_op.drop_column("intelligence", "previous_version_id")
+            batch_op.drop_column("intelligence", "version")
 
         # Re-add the unique constraint
-        batch_op.create_unique_constraint(
-            "uq_intelligence_source_external_id",
-            ["source_id", "external_id"]
-        )
+        with op.batch_alter_table("intelligence") as batch_op:
+            batch_op.create_unique_constraint(
+                "uq_intelligence_source_external_id",
+                ["source_id", "external_id"]
+            )
+
+        # Re-enable foreign key checks
+        op.execute("PRAGMA foreign_keys=ON")
+    else:
+        # Use batch mode for SQLite to support constraint operations
+        with op.batch_alter_table("intelligence", recreate="always") as batch_op:
+            # Remove indexes
+            insp = inspect(bind)
+            indexes = insp.get_indexes("intelligence")
+            if any(idx["name"] == "ix_intelligence_version" for idx in indexes):
+                batch_op.drop_index("ix_intelligence_version")
+
+            # Remove foreign key and columns
+            batch_op.drop_constraint("fk_intelligence_previous_version", type_="foreignkey")
+            batch_op.drop_column("intelligence", "previous_version_id")
+            batch_op.drop_column("intelligence", "version")
+
+            # Re-add the unique constraint
+            batch_op.create_unique_constraint(
+                "uq_intelligence_source_external_id",
+                ["source_id", "external_id"]
+            )
