@@ -1,12 +1,12 @@
 """Tests for the notification service (email, Slack, webhook delivery)."""
+
 from __future__ import annotations
 
-import asyncio
 import pytest
 from unittest.mock import AsyncMock, MagicMock, patch
 
-from backend.app.models import Alert, Intelligence, Threat
-from backend.app.models.enums import AlertStatus, Severity, EntityType, ProcessingStatus
+from backend.app.models import Alert
+from backend.app.models.enums import AlertStatus, Severity
 from backend.app.services.notification import (
     NotificationConfig,
     format_alert_message,
@@ -14,7 +14,6 @@ from backend.app.services.notification import (
     send_slack_message,
     send_webhook,
     notify_alert,
-    get_notification_config,
     set_notification_config,
 )
 
@@ -175,7 +174,9 @@ class TestSendWebhook:
         assert result is False
 
     @pytest.mark.anyio
-    async def test_send_webhook_sends_successfully_when_configured(self, alert_instance):
+    async def test_send_webhook_sends_successfully_when_configured(
+        self, alert_instance
+    ):
         """Verify webhook is sent when configured."""
         config = NotificationConfig(
             webhook_url="https://example.com/webhook",
@@ -231,7 +232,9 @@ class TestNotifyAlert:
     async def test_notify_no_channels_specified(self, alert_instance):
         """Verify empty channels result in no notifications."""
         results = await notify_alert(
-            alert_instance, channels=[], recipients=[],
+            alert_instance,
+            channels=[],
+            recipients=[],
         )
         assert results["email"] is False
         assert results["slack"] is False

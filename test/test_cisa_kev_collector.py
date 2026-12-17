@@ -1,5 +1,4 @@
 """Tests for the CISA KEV public-feed adapter."""
-from datetime import datetime, timezone
 
 import pytest
 from sqlalchemy import create_engine, select
@@ -63,7 +62,9 @@ def test_cisa_catalog_is_ingested_and_source_is_registered(session):
     assert result.records_inserted == 1
     assert result.records_duplicated == 0
     assert result.records_skipped == 0
-    source = session.scalar(select(Source).where(Source.source_identifier == CISA_SOURCE_IDENTIFIER))
+    source = session.scalar(
+        select(Source).where(Source.source_identifier == CISA_SOURCE_IDENTIFIER)
+    )
     intelligence = session.scalar(select(Intelligence))
     assert source is not None
     assert source.last_collected_at is not None

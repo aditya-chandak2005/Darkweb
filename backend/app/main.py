@@ -15,14 +15,7 @@ from backend.app.api.routes import router as cti_router
 from backend.app.core.config import settings
 from backend.app.core.auth import RateLimitMiddleware
 from backend.app.database.connection import engine
-from backend.app.models import (
-    Alert,
-    CollectionRun,
-    Entity,
-    Intelligence,
-    Source,
-    Threat,
-)  # noqa: F401
+from backend.app import models  # noqa: F401  # Registers all SQLAlchemy models for Alembic metadata
 from backend.app.services.automation import start_scheduler, stop_scheduler
 
 

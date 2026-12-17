@@ -1,24 +1,24 @@
 """Tests for IOC-based automated alert generation."""
+
 from __future__ import annotations
 
 from hashlib import sha256
 
 import pytest
 from sqlalchemy import create_engine, select
-from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from backend.app.database.connection import Base
-from backend.app.models import Alert, Intelligence, Threat, Entity, Source
-from backend.app.models.enums import AlertStatus, EntityType, ProcessingStatus, Severity
+from backend.app.models import Intelligence, Threat, Entity, Source
+from backend.app.models.enums import EntityType, ProcessingStatus, Severity
 from backend.app.services.alerting import (
     check_intelligence_for_iocs,
-    auto_generate_alerts_from_entities,
     scan_analyzed_intelligence_for_iocs,
+    auto_generate_alerts_from_entities,
     _is_suspicious_ip,
     _is_suspicious_tld,
-    _is_observable_suspicious,
-)
+)  # noqa: F401
 
 
 def _fingerprint(content: str) -> str:
@@ -68,7 +68,9 @@ class TestSuspiciousIPDetection:
             "192.168.1.1",
         ]
         for ip in private_ips:
-            assert not _is_suspicious_ip(ip), f"{ip} should not be detected as suspicious"
+            assert not _is_suspicious_ip(ip), (
+                f"{ip} should not be detected as suspicious"
+            )
 
 
 class TestSuspiciousTLDDetection:
@@ -83,7 +85,9 @@ class TestSuspiciousTLDDetection:
             "malware.onion",
         ]
         for domain in suspicious_domains:
-            assert _is_suspicious_tld(domain), f"{domain} should be detected as suspicious"
+            assert _is_suspicious_tld(domain), (
+                f"{domain} should be detected as suspicious"
+            )
 
     def test_normal_tlds_not_flagged(self):
         """Domains with normal TLDs should not be flagged."""
@@ -94,7 +98,9 @@ class TestSuspiciousTLDDetection:
             "example.gov",
         ]
         for domain in normal_domains:
-            assert not _is_suspicious_tld(domain), f"{domain} should not be detected as suspicious"
+            assert not _is_suspicious_tld(domain), (
+                f"{domain} should not be detected as suspicious"
+            )
 
 
 class TestIOCAlertGeneration:
@@ -145,13 +151,13 @@ class TestIOCAlertGeneration:
         assert alert.risk_score >= 70
 
         # Verify threat was created
-        threat = db.scalar(
-            select(Threat).where(Threat.intelligence_id == intel.id)
-        )
+        threat = db.scalar(select(Threat).where(Threat.intelligence_id == intel.id))
         assert threat is not None
         assert threat.severity == Severity.CRITICAL.value
 
-    def test_check_intelligence_for_iocs_returns_none_for_safe_entities(self, test_session_factory):
+    def test_check_intelligence_for_iocs_returns_none_for_safe_entities(
+        self, test_session_factory
+    ):
         """Should not generate alert for safe/non-suspicious entities."""
         db = test_session_factory()
 
@@ -188,7 +194,9 @@ class TestIOCAlertGeneration:
         alert = check_intelligence_for_iocs(db, intel.id, risk_threshold=50)
         assert alert is None
 
-    def test_auto_generate_alerts_from_entities_high_confidence(self, test_session_factory):
+    def test_auto_generate_alerts_from_entities_high_confidence(
+        self, test_session_factory
+    ):
         """Should generate alert for high-confidence entities (>= 80)."""
         db = test_session_factory()
 
@@ -229,7 +237,9 @@ class TestIOCAlertGeneration:
         # Suspicious TLD (.ru) pushes the risk score higher
         assert alert.severity in [Severity.HIGH.value, Severity.CRITICAL.value]
 
-    def test_auto_generate_alerts_returns_none_for_low_confidence(self, test_session_factory):
+    def test_auto_generate_alerts_returns_none_for_low_confidence(
+        self, test_session_factory
+    ):
         """Should not generate alert for low-confidence entities (< 80)."""
         db = test_session_factory()
 
@@ -270,7 +280,9 @@ class TestIOCAlertGeneration:
 class TestAlertScouting:
     """Tests for scanning analyzed intelligence for alerts."""
 
-    def test_scan_analyzed_intelligence_finds_analyzed_records(self, test_session_factory):
+    def test_scan_analyzed_intelligence_finds_analyzed_records(
+        self, test_session_factory
+    ):
         """Should scan and find analyzed intelligence records needing alerts."""
         db = test_session_factory()
 

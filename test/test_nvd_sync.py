@@ -1,4 +1,5 @@
 """Tests for incremental NVD modified-CVE synchronization."""
+
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -9,7 +10,9 @@ from sqlalchemy import event
 from backend.app.database.connection import Base
 from backend.app.models import CollectorState, Intelligence
 from backend.app.services.nvd_sync import (
-    NvdSyncError, build_nvd_sync_url, sync_nvd_modified_cves,
+    NvdSyncError,
+    build_nvd_sync_url,
+    sync_nvd_modified_cves,
 )
 
 
@@ -30,13 +33,17 @@ def session(tmp_path):
 
 
 def _record(cve_id):
-    return {"cve": {
-        "id": cve_id,
-        "descriptions": [{"lang": "en", "value": "Incremental test CVE"}],
-        "metrics": {"cvssMetricV31": [{
-            "cvssData": {"baseScore": 8.8, "baseSeverity": "HIGH"}
-        }]},
-    }}
+    return {
+        "cve": {
+            "id": cve_id,
+            "descriptions": [{"lang": "en", "value": "Incremental test CVE"}],
+            "metrics": {
+                "cvssMetricV31": [
+                    {"cvssData": {"baseScore": 8.8, "baseSeverity": "HIGH"}}
+                ]
+            },
+        }
+    }
 
 
 def test_sync_ingests_modified_cves_and_saves_checkpoint(session):
@@ -47,12 +54,17 @@ def test_sync_ingests_modified_cves_and_saves_checkpoint(session):
         calls.append((start, end, start_index, page_size))
         return {
             "totalResults": 2,
-            "vulnerabilities": [{"cve": _record("CVE-2024-10001")["cve"]},
-                                {"cve": _record("CVE-2024-10002")["cve"]}],
+            "vulnerabilities": [
+                {"cve": _record("CVE-2024-10001")["cve"]},
+                {"cve": _record("CVE-2024-10002")["cve"]},
+            ],
         }
 
     result = sync_nvd_modified_cves(
-        session, now=now, page_size=10, fetch_page=fake_page,
+        session,
+        now=now,
+        page_size=10,
+        fetch_page=fake_page,
         sleep=lambda _: None,
     )
 
@@ -62,7 +74,9 @@ def test_sync_ingests_modified_cves_and_saves_checkpoint(session):
     assert result.pages_fetched == 1
     assert len(session.scalars(select(Intelligence)).all()) == 2
     state = session.get(CollectorState, "nvd")
-    assert state.last_successful_sync_at.replace(tzinfo=timezone.utc) == now - timedelta(minutes=2)
+    assert state.last_successful_sync_at.replace(
+        tzinfo=timezone.utc
+    ) == now - timedelta(minutes=2)
     assert calls[0][2] == 0
 
 
@@ -76,15 +90,20 @@ def test_sync_paginates_and_uses_previous_checkpoint_with_overlap(session):
     def fake_page(start, end, start_index, page_size):
         calls.append(start_index)
         if start_index == 0:
-            return {"totalResults": 2, "vulnerabilities": [
-                {"cve": _record("CVE-2024-20001")["cve"]}
-            ]}
-        return {"totalResults": 2, "vulnerabilities": [
-            {"cve": _record("CVE-2024-20002")["cve"]}
-        ]}
+            return {
+                "totalResults": 2,
+                "vulnerabilities": [{"cve": _record("CVE-2024-20001")["cve"]}],
+            }
+        return {
+            "totalResults": 2,
+            "vulnerabilities": [{"cve": _record("CVE-2024-20002")["cve"]}],
+        }
 
     result = sync_nvd_modified_cves(
-        session, now=now, page_size=1, fetch_page=fake_page,
+        session,
+        now=now,
+        page_size=1,
+        fetch_page=fake_page,
         sleep=lambda _: None,
     )
 
@@ -102,14 +121,18 @@ def test_sync_does_not_advance_checkpoint_when_page_fails(session):
         nonlocal calls
         calls += 1
         if calls == 1:
-            return {"totalResults": 2, "vulnerabilities": [
-                {"cve": _record("CVE-2024-30001")["cve"]}
-            ]}
+            return {
+                "totalResults": 2,
+                "vulnerabilities": [{"cve": _record("CVE-2024-30001")["cve"]}],
+            }
         raise NvdSyncError("simulated page failure")
 
     with pytest.raises(NvdSyncError, match="simulated page failure"):
         sync_nvd_modified_cves(
-            session, now=now, page_size=1, fetch_page=failing_page,
+            session,
+            now=now,
+            page_size=1,
+            fetch_page=failing_page,
             sleep=lambda _: None,
         )
 

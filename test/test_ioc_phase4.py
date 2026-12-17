@@ -5,6 +5,7 @@ These tests verify the end-to-end IOC detection and alerting workflow:
 2. API endpoints for manual IOC scanning
 3. Batch scanning of multiple intelligence records
 """
+
 from __future__ import annotations
 
 import pytest
@@ -13,8 +14,8 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from backend.app.database.connection import Base
-from backend.app.models import Alert, Intelligence, Threat, Entity, Source
-from backend.app.models.enums import AlertStatus, Severity, EntityType, ProcessingStatus
+from backend.app.models import Intelligence, Threat, Entity, Source
+from backend.app.models.enums import Severity, EntityType, ProcessingStatus
 from backend.app.services.alerting import (
     check_intelligence_for_iocs,
     scan_analyzed_intelligence_for_iocs,
@@ -167,9 +168,7 @@ class TestFullIOCPipeline:
         assert "IP_ADDRESS" in alert.title
 
         # Verify related objects
-        threat = db.scalar(
-            select(Threat).where(Threat.intelligence_id == intel.id)
-        )
+        threat = db.scalar(select(Threat).where(Threat.intelligence_id == intel.id))
         assert threat is not None
         assert threat.severity == Severity.CRITICAL.value
 
@@ -266,9 +265,19 @@ class TestFullIOCPipeline:
         test_data = [
             ("185.220.101.1", "TOR IP", EntityType.IP_ADDRESS, 95),
             ("phishing.onion", "TOR Domain", EntityType.DOMAIN, 90),
-            ("1.2.3.4", "Normal IP", EntityType.IP_ADDRESS, 50),  # Will be flagged as suspicious (1.x range)
+            (
+                "1.2.3.4",
+                "Normal IP",
+                EntityType.IP_ADDRESS,
+                50,
+            ),  # Will be flagged as suspicious (1.x range)
             ("malware.xyz", "Suspicious TLD", EntityType.DOMAIN, 85),
-            ("192.168.1.1", "Private IP", EntityType.IP_ADDRESS, 90),  # Should NOT be flagged
+            (
+                "192.168.1.1",
+                "Private IP",
+                EntityType.IP_ADDRESS,
+                90,
+            ),  # Should NOT be flagged
         ]
 
         for i, (value, title, entity_type, confidence) in enumerate(test_data):

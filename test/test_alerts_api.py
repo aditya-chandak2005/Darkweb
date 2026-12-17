@@ -1,4 +1,5 @@
 """Tests for alert API endpoints - using unit tests without TestClient dependency."""
+
 from __future__ import annotations
 
 import pytest
@@ -72,9 +73,7 @@ def test_alert_crud_operations(test_db):
     assert alert.risk_score >= 70
 
     # Verify threat was created and linked
-    threat = db.scalar(
-        select(Threat).where(Threat.intelligence_id == intel.id)
-    )
+    threat = db.scalar(select(Threat).where(Threat.intelligence_id == intel.id))
     assert threat is not None
     assert threat.severity == Severity.CRITICAL.value
 
@@ -123,6 +122,7 @@ def test_auto_generate_alerts_flow(test_db):
 
     # Generate alert using auto_generate_alerts_from_entities
     from backend.app.services.alerting import auto_generate_alerts_from_entities
+
     alert = auto_generate_alerts_from_entities(db, intel.id, risk_multiplier=1.0)
 
     assert alert is not None
@@ -130,9 +130,7 @@ def test_auto_generate_alerts_flow(test_db):
     assert alert.severity in [Severity.HIGH.value, Severity.CRITICAL.value]
 
     # Verify threat was created
-    threat = db.scalar(
-        select(Threat).where(Threat.intelligence_id == intel.id)
-    )
+    threat = db.scalar(select(Threat).where(Threat.intelligence_id == intel.id))
     assert threat is not None
 
 
@@ -365,7 +363,6 @@ def test_alert_intelligence_id_property(test_db):
     assert alert.intelligence_id == intel.id
 
     # Verify it returns None when threat relationship is cleared
-    threat = alert.threat
     alert.threat = None
     assert alert.intelligence_id is None
 
@@ -410,7 +407,11 @@ def test_alert_stats_function(test_db):
             check_intelligence_for_iocs(db, intel.id)
 
     # Query stats manually (simulating the API endpoint stats)
-    stats = db.execute(select(Alert.status, Alert.severity, func.count()).group_by(Alert.status, Alert.severity)).all()
+    stats = db.execute(
+        select(Alert.status, Alert.severity, func.count()).group_by(
+            Alert.status, Alert.severity
+        )
+    ).all()
 
     result = {
         "by_status": {},
@@ -821,6 +822,7 @@ def test_scan_analyzed_intelligence_for_iocs(test_db):
     assert result["alerts_generated"] == 2  # First two should generate alerts
     assert len(result["errors"]) == 0
 
+
 # =============================================================================
 
 
@@ -921,7 +923,9 @@ def test_notify_resolved_alert_rejected(test_db):
     assert "resolved" in str(exc_info.value).lower()
 
 
-def test_notify_unconfigured_channels_return_false(sample_alert, no_notification_config):
+def test_notify_unconfigured_channels_return_false(
+    sample_alert, no_notification_config
+):
     """With no channels configured, notify returns False for all channels."""
     import asyncio
     from backend.app.api.alerts import notify_alert
@@ -965,7 +969,9 @@ def test_notification_config_from_env(monkeypatch, no_notification_config):
     """Config status reflects environment variables."""
     from backend.app.api.alerts import get_notification_config
 
-    monkeypatch.setenv("SLACK_WEBHOOK_URL", "https://hooks.slack.com/services/T000/B000/XXXX")
+    monkeypatch.setenv(
+        "SLACK_WEBHOOK_URL", "https://hooks.slack.com/services/T000/B000/XXXX"
+    )
     result = get_notification_config()
     assert result["slack_configured"] is True
     assert result["channels"]["slack"] is True

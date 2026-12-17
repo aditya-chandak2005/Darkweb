@@ -1,4 +1,5 @@
 """Tests for the CERT-In public advisory index adapter."""
+
 import pytest
 from sqlalchemy import create_engine, event, select
 from sqlalchemy.orm import Session
@@ -52,9 +53,9 @@ def test_cert_in_advisories_are_ingested(session):
     result = collect_cert_in_advisories(session, year=2026, html=sample_html())
     assert result.records_received == 1
     assert result.records_inserted == 1
-    source = session.scalar(select(Source).where(
-        Source.source_identifier == CERT_IN_SOURCE_IDENTIFIER
-    ))
+    source = session.scalar(
+        select(Source).where(Source.source_identifier == CERT_IN_SOURCE_IDENTIFIER)
+    )
     item = session.scalar(select(Intelligence))
     assert source is not None
     assert source.last_collected_at is not None
